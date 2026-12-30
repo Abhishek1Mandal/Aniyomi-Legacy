@@ -25,17 +25,15 @@ class SettingsStore extends StateNotifier<Map<String, Object?>> {
   }
 
   Future<void> setValue(String key, Object value) async {
-    final ok = await _write(key, value);
+    final ok = switch (value) {
+      bool v => await _preferences.setBool(key, v),
+      int v => await _preferences.setInt(key, v),
+      double v => await _preferences.setDouble(key, v),
+      String v => await _preferences.setString(key, v),
+      List<String> v => await _preferences.setStringList(key, v),
+      _ => throw ArgumentError.value(value, 'value', 'Unsupported preference type'),
+    };
     if (ok) state = {...state, key: value};
-  }
-
-  Future<bool> _write(String key, Object value) {
-    if (value is bool) return _preferences.setBool(key, value);
-    if (value is int) return _preferences.setInt(key, value);
-    if (value is double) return _preferences.setDouble(key, value);
-    if (value is String) return _preferences.setString(key, value);
-    if (value is List<String>) return _preferences.setStringList(key, value);
-    throw ArgumentError.value(value, 'value', 'Unsupported preference type');
   }
 
   Future<void> resetKeys(Iterable<String> keys) async {

@@ -1,12 +1,15 @@
 name: aniyomi_legacy
-description: Android Flutter modernization project based on the archived Aniyomi source.
+description: Flutter modernization project based on the archived Aniyomi source.
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
   flutter_riverpod: ^2.6.1
   go_router: ^14.8.1
   dio: ^5.8.0+1
@@ -26,3 +29,4 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  generate: true

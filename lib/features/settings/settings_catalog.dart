@@ -30,19 +30,22 @@ class SettingDefinition {
 
 enum SettingType { toggle, choice, slider, text, multiChoice }
 
+
 const appearanceGroups = <String, List<SettingDefinition>>{
   'Theme': [
     SettingDefinition(key: 'appearance.theme_mode', title: 'App theme mode', type: SettingType.choice, defaultValue: 'system', options: [SettingOption('system', 'Follow system'), SettingOption('light', 'Light'), SettingOption('dark', 'Dark')]),
-    SettingDefinition(key: 'appearance.app_theme', title: 'App theme', type: SettingType.choice, defaultValue: 'default', options: [SettingOption('default', 'Default'), SettingOption('blue', 'Blue'), SettingOption('green', 'Green'), SettingOption('red', 'Red'), SettingOption('purple', 'Purple')]),
+    SettingDefinition(key: 'appearance.app_theme', title: 'App theme', type: SettingType.choice, defaultValue: 'default', options: [
+      SettingOption('default', 'Default'), SettingOption('monet', 'Monet'), SettingOption('cloudflare', 'Cloudflare'), SettingOption('cottoncandy', 'Cotton Candy'), SettingOption('doom', 'Doom'), SettingOption('green_apple', 'Green Apple'), SettingOption('lavender', 'Lavender'), SettingOption('matrix', 'Matrix'), SettingOption('midnight_dusk', 'Midnight Dusk'), SettingOption('mocha', 'Mocha'), SettingOption('sapphire', 'Sapphire'), SettingOption('nord', 'Nord'), SettingOption('strawberry_daiquiri', 'Strawberry Daiquiri'), SettingOption('tako', 'Tako'), SettingOption('teal_turquoise', 'Teal Turquoise'), SettingOption('tidal_wave', 'Tidal Wave'), SettingOption('yinyang', 'Yin Yang'), SettingOption('yotsuba', 'Yotsuba'), SettingOption('monochrome', 'Monochrome'),
+    ]),
     SettingDefinition(key: 'appearance.pure_black', title: 'Pure black dark theme', description: 'Use a true black background in dark mode.', defaultValue: false),
   ],
   'Display': [
     SettingDefinition(key: 'appearance.language', title: 'App language', type: SettingType.choice, defaultValue: 'system', options: [SettingOption('system', 'System default'), SettingOption('en', 'English'), SettingOption('hi', 'Hindi'), SettingOption('te', 'Telugu')]),
-    SettingDefinition(key: 'appearance.tablet_ui', title: 'Tablet UI mode', type: SettingType.choice, defaultValue: 'automatic', options: [SettingOption('automatic', 'Automatic'), SettingOption('single', 'Single pane'), SettingOption('dual', 'Dual pane')]),
-    SettingDefinition(key: 'appearance.start_screen', title: 'Start screen', type: SettingType.choice, defaultValue: 'home', options: [SettingOption('home', 'Home'), SettingOption('library', 'Library'), SettingOption('browse', 'Browse')]),
-    SettingDefinition(key: 'appearance.navigation_style', title: 'Navigation style', type: SettingType.choice, defaultValue: 'bottom', options: [SettingOption('bottom', 'Bottom navigation'), SettingOption('rail', 'Navigation rail'), SettingOption('drawer', 'Navigation drawer')]),
-    SettingDefinition(key: 'appearance.date_format', title: 'Date format', type: SettingType.choice, defaultValue: 'default', options: [SettingOption('default', 'Default'), SettingOption('MM/dd/yy', 'MM/dd/yy'), SettingOption('dd/MM/yy', 'dd/MM/yy'), SettingOption('yyyy-MM-dd', 'yyyy-MM-dd'), SettingOption('dd MMM yyyy', 'dd MMM yyyy'), SettingOption('MMM dd, yyyy', 'MMM dd, yyyy')]),
-    SettingDefinition(key: 'appearance.relative_time', title: 'Relative time format', description: 'Show relative dates such as Today and Yesterday where supported.', defaultValue: true),
+    SettingDefinition(key: 'appearance.tablet_ui', title: 'Tablet UI mode', type: SettingType.choice, defaultValue: 'automatic', options: [SettingOption('automatic', 'Automatic'), SettingOption('always', 'Always'), SettingOption('landscape', 'Landscape'), SettingOption('never', 'Never')]),
+    SettingDefinition(key: 'appearance.start_screen', title: 'Start screen', type: SettingType.choice, defaultValue: 'ANIME', options: [SettingOption('ANIME', 'Anime'), SettingOption('MANGA', 'Manga'), SettingOption('UPDATES', 'Updates'), SettingOption('HISTORY', 'History'), SettingOption('BROWSE', 'Browse')]),
+    SettingDefinition(key: 'appearance.navigation_style', title: 'Navigation style', type: SettingType.choice, defaultValue: 'MOVE_MANGA_TO_MORE', options: [SettingOption('MOVE_MANGA_TO_MORE', 'Move Manga to More'), SettingOption('MOVE_UPDATES_TO_MORE', 'Move Updates to More'), SettingOption('MOVE_HISTORY_TO_MORE', 'Move History to More'), SettingOption('MOVE_BROWSE_TO_MORE', 'Move Browse to More')]),
+    SettingDefinition(key: 'appearance.date_format', title: 'Date format', type: SettingType.choice, defaultValue: '', options: [SettingOption('', 'Default'), SettingOption('MM/dd/yy', 'MM/dd/yy'), SettingOption('dd/MM/yy', 'dd/MM/yy'), SettingOption('yyyy-MM-dd', 'yyyy-MM-dd'), SettingOption('dd MMM yyyy', 'dd MMM yyyy'), SettingOption('MMM dd, yyyy', 'MMM dd, yyyy')]),
+    SettingDefinition(key: 'appearance.relative_time', title: 'Relative time format', description: 'Show relative dates such as Today and Yesterday where dates are displayed.', defaultValue: true),
   ],
 };
 

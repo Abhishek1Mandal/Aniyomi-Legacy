@@ -2,43 +2,51 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
 import 'settings_catalog.dart';
 import 'settings_store.dart';
+
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  static const _items = [
-    _SettingsEntry('Appearance', 'Theme, language and interface preferences', Icons.palette_outlined, '/settings/appearance', 'System, light and dark themes'),
-    _SettingsEntry('Library', 'Categories, updates and library behaviour', Icons.library_books_outlined, '/settings/library', 'Category management and update rules'),
-    _SettingsEntry('Reader', 'Reading modes, navigation and image rendering', Icons.menu_book_outlined, '/settings/reader', 'Pager, webtoon, display and gestures'),
-  ];
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings')),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-      children: [
-        Text('Reading experience', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        for (final item in _items)
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(item.icon, color: Theme.of(context).colorScheme.onPrimaryContainer)),
-              title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(item.subtitle)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(item.route),
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    final items = [
+      _SettingsEntry(s.appearance, s.settingsDescription, Icons.palette_outlined, '/settings/appearance', s.theme),
+      _SettingsEntry(s.library, s.librarySubtitle, Icons.library_books_outlined, '/settings/library', s.librarySubtitle),
+      _SettingsEntry(s.reader, s.readerSubtitle, Icons.menu_book_outlined, '/settings/reader', s.readerSubtitle),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(s.settings)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          Text(s.readingExperience, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          for (final item in items)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(item.icon, color: Theme.of(context).colorScheme.onPrimaryContainer)),
+                title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(item.subtitle)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(item.route),
+              ),
             ),
-          ),
-        const SizedBox(height: 12),
-        const _SettingsInfoCard(),
-      ],
-    ),
-  );
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.info_outline),
+            const SizedBox(width: 12),
+            Expanded(child: Text(s.settingsIntro, style: Theme.of(context).textTheme.bodySmall)),
+          ]))),
+        ],
+      ),
+    );
+  }
 }
 
 class _SettingsEntry {
@@ -127,20 +135,18 @@ class _PreferenceControl extends StatelessWidget {
               context: context,
               showDragHandle: true,
               builder: (sheetContext) => SafeArea(
-                child: RadioGroup<String>(
-                  groupValue: selected,
-                  onChanged: (value) => Navigator.pop(sheetContext, value),
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 12), child: Text(d.title, style: Theme.of(sheetContext).textTheme.titleLarge)),
-                      for (final option in d.options)
-                        RadioListTile<String>(
-                          value: option.value,
-                          title: Text(option.label),
-                        ),
-                    ],
-                  ),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 12), child: Text(d.title, style: Theme.of(sheetContext).textTheme.titleLarge)),
+                    for (final option in d.options)
+                      RadioListTile<String>(
+                        value: option.value,
+                        groupValue: selected,
+                        title: Text(option.label),
+                        onChanged: (value) => Navigator.pop(sheetContext, value),
+                      ),
+                  ],
                 ),
               ),
             );
@@ -224,12 +230,6 @@ class _MultiChoiceDialogState extends State<_MultiChoiceDialog> {
   );
 }
 
-class AppearanceSettingsScreen extends StatelessWidget {
-  const AppearanceSettingsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const SettingsCategoryScreen(title: 'Appearance', groups: appearanceGroups);
-}
-
 class ReaderSettingsScreen extends StatelessWidget {
   const ReaderSettingsScreen({super.key});
   @override
@@ -273,7 +273,7 @@ class LibrarySettingsScreen extends ConsumerWidget {
             ])),
           ],
           const SizedBox(height: 12),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Library data protection'), subtitle: Text('Category definitions and preferences are stored locally. These settings do not delete library entries, reading progress, bookmarks or downloaded files.'))),
+          Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('Library data protection'), subtitle: const Text('Category definitions and preferences are stored locally. These settings do not delete library entries, reading progress, bookmarks or downloaded files.'))),
         ],
       ),
     );
