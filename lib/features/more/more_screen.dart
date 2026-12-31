@@ -14,7 +14,7 @@ class MoreScreen extends ConsumerWidget {
     final hidden = switch (nav) {
       'MOVE_UPDATES_TO_MORE' => (s.updates, Icons.update, '/updates'),
       'MOVE_HISTORY_TO_MORE' => (s.history, Icons.history, '/history'),
-      'MOVE_BROWSE_TO_MORE' => (s.browse, Icons.explore_outlined, '/extensions'),
+      'MOVE_BROWSE_TO_MORE' => (s.browse, Icons.explore_outlined, '/browse'),
       _ => (s.manga, Icons.menu_book_outlined, '/library'),
     };
     return Scaffold(

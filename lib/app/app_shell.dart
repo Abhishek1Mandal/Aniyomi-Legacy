@@ -21,12 +21,12 @@ class AppShell extends ConsumerWidget {
       _Destination(s.manga, Icons.menu_book_outlined, '/library'),
       _Destination(s.updates, Icons.update, '/updates'),
       _Destination(s.history, Icons.history, '/history'),
-      _Destination(s.browse, Icons.explore_outlined, '/extensions'),
+      _Destination(s.browse, Icons.explore_outlined, '/browse'),
     ];
     final hiddenPath = switch (navStyle) {
       'MOVE_UPDATES_TO_MORE' => '/updates',
       'MOVE_HISTORY_TO_MORE' => '/history',
-      'MOVE_BROWSE_TO_MORE' => '/extensions',
+      'MOVE_BROWSE_TO_MORE' => '/browse',
       _ => '/library',
     };
     final visible = all.where((d) => d.path != hiddenPath).toList();

@@ -15,6 +15,7 @@ import 'features/library/library_screen.dart';
 import 'features/library/library_database.dart';
 import 'features/library/library_providers.dart';
 import 'features/extensions/extensions_screen.dart';
+import 'features/extensions/browse_screen.dart';
 import 'features/more/more_screen.dart';
 import 'features/placeholder/destination_screen.dart';
 import 'features/reader/reader_screen.dart';
@@ -47,7 +48,7 @@ Future<void> main() async {
     'MANGA' => '/library',
     'UPDATES' => '/updates',
     'HISTORY' => '/history',
-    'BROWSE' => '/extensions',
+    'BROWSE' => '/browse',
     _ => '/',
   };
   runApp(ProviderScope(
@@ -101,6 +102,7 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> with Widget
             GoRoute(path: '/', builder: (_, __) => const LibraryScreen(kind: 'anime')),
             GoRoute(path: '/library', builder: (_, __) => const LibraryScreen(kind: 'manga')),
             GoRoute(path: '/extensions', builder: (_, __) => const ExtensionsScreen()),
+            GoRoute(path: '/browse', builder: (_, __) => const BrowseScreen()),
             GoRoute(path: '/updates', builder: (context, __) => DestinationScreen(title: AniyomiStrings.of(context)!.updates)),
             GoRoute(path: '/history', builder: (context, __) => DestinationScreen(title: AniyomiStrings.of(context)!.history)),
             GoRoute(path: '/more', builder: (_, __) => const MoreScreen()),
