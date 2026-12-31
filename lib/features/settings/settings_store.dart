@@ -11,6 +11,8 @@ class SettingsStore extends StateNotifier<Map<String, Object?>> {
 
   final SharedPreferences _preferences;
 
+  Map<String, Object?> get values => state;
+
   static Map<String, Object?> _readAll(SharedPreferences preferences) {
     final values = <String, Object?>{};
     for (final key in preferences.getKeys()) {

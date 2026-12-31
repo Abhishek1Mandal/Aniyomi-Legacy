@@ -13,6 +13,7 @@ import 'features/library/library_providers.dart';
 import 'features/extensions/extensions_screen.dart';
 import 'features/more/more_screen.dart';
 import 'features/placeholder/destination_screen.dart';
+import 'features/reader/reader_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/appearance_settings_screen.dart';
 import 'features/settings/appearance_language_screen.dart';
@@ -26,9 +27,10 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(preferences);
   final libraryDatabase = LibraryDatabase();
-  final migratedDefaults = await libraryDatabase.migrateLegacyPreferences(settingsStore.state);
+  final currentValues = settingsStore.values;
+  final migratedDefaults = await libraryDatabase.migrateLegacyPreferences(currentValues);
   for (final entry in migratedDefaults.entries) {
-    if (settingsStore.state[entry.key] == null) {
+    if (currentValues[entry.key] == null) {
       await settingsStore.setValue(entry.key, entry.value);
     }
   }
@@ -83,6 +85,12 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
               GoRoute(path: 'reader', builder: (_, __) => const ReaderSettingsScreen()),
             ]),
           ],
+        ),
+        GoRoute(
+          path: '/reader/:entryId',
+          builder: (context, state) => ReaderScreen(
+            title: state.extra as String? ?? 'Manga',
+          ),
         ),
       ],
     );
