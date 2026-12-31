@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/storage/cache_cleanup.dart';
 
 import 'app/app_shell.dart';
 import 'core/theme/app_theme.dart';
@@ -24,12 +25,14 @@ import 'features/settings/library_settings_screen.dart';
 import 'features/settings/settings_store.dart';
 import 'features/settings/player_settings_screen.dart';
 import 'features/settings/tracking_settings_screen.dart';
+import 'features/settings/browse_storage_settings_screen.dart';
 import 'localization/aniyomi_strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting();
   final preferences = await SharedPreferences.getInstance();
+  await CacheCleanup.run();
   final settingsStore = SettingsStore(preferences);
   final libraryDatabase = LibraryDatabase();
   final currentValues = settingsStore.values;
@@ -64,13 +67,14 @@ class AniyomiLegacyApp extends ConsumerStatefulWidget {
   ConsumerState<AniyomiLegacyApp> createState() => _AniyomiLegacyAppState();
 }
 
-class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
+class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> with WidgetsBindingObserver {
   late final GoRouter _router;
   StreamSubscription<Uri>? _deepLinks;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     try {
       _deepLinks = AppLinks().uriLinkStream.handleError((_) {}).listen(_handleDeepLink);
       unawaited(AppLinks().getInitialLink().then((uri) {
@@ -107,6 +111,8 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
               GoRoute(path: 'library', builder: (_, __) => const LibrarySettingsScreen()),
               GoRoute(path: 'reader', builder: (_, __) => const ReaderSettingsScreen()),
               GoRoute(path: 'tracking', builder: (_, __) => const TrackingSettingsScreen()),
+              GoRoute(path: 'browse', builder: (_, __) => const BrowseSettingsScreen()),
+              GoRoute(path: 'data-storage', builder: (_, __) => const DataStorageSettingsScreen()),
               GoRoute(path: 'player', builder: (_, __) => const PlayerSettingsScreen(), routes: [
                 GoRoute(path: ':category', builder: (_, state) => PlayerSettingsCategoryScreen(category: state.pathParameters['category']!)),
               ]),
@@ -123,6 +129,13 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
     );
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(CacheCleanup.run());
+    }
+  }
+
   void _handleDeepLink(Uri uri) {
     if (!mounted) return;
     unawaited(handleTrackingDeepLink(uri, ref));
@@ -130,6 +143,7 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _deepLinks?.cancel();
     _router.dispose();
     super.dispose();

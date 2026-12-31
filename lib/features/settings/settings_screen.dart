@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'settings_catalog.dart';
+import 'browse_storage_settings_screen.dart';
 import 'settings_store.dart';
 import '../../localization/aniyomi_strings.dart';
 
@@ -19,6 +20,8 @@ class SettingsScreen extends StatelessWidget {
       _SettingsEntry(s.reader, s.readerSubtitle, Icons.menu_book_outlined, '/settings/reader', s.readerSubtitle),
       const _SettingsEntry('Player', 'Video player configuration and playback controls', Icons.play_circle_outline, '/settings/player', 'Player'),
       const _SettingsEntry('Tracking', 'Tracking services and synchronization', Icons.sync_alt, '/settings/tracking', 'Tracking'),
+      const _SettingsEntry('Browse', 'Sources, extension stores and repositories', Icons.explore_outlined, '/settings/browse', 'Browse'),
+      const _SettingsEntry('Data & Storage', 'Storage, backup and restore', Icons.storage_outlined, '/settings/data-storage', 'Data & Storage'),
     ];
     return Scaffold(
       appBar: AppBar(title: Text(s.settings)),
