@@ -15,8 +15,11 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final PageController _pageController = PageController();
+  final TextEditingController _searchController = TextEditingController();
   List<LibraryCategory> _categories = const [];
   bool _categoriesLoaded = false;
+  bool _searching = false;
+  String _query = '';
   int _page = 0;
   bool _initialPageSet = false;
 
@@ -40,6 +43,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void dispose() {
     ref.read(libraryDatabaseProvider).removeListener(_loadCategories);
     _pageController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -80,13 +84,45 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final db = ref.watch(libraryDatabaseProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_categoriesLoaded ? _currentTitle : _kindLabel,
-            overflow: TextOverflow.ellipsis),
+        leading: _searching
+            ? IconButton(
+                tooltip: 'Close search',
+                onPressed: () => setState(() {
+                  _searching = false;
+                  _query = '';
+                  _searchController.clear();
+                }),
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search...',
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+                onChanged: (value) => setState(() => _query = value),
+              )
+            : Text(_categoriesLoaded ? _currentTitle : _kindLabel,
+                overflow: TextOverflow.ellipsis),
         actions: [
-          IconButton(
-              tooltip: 'Search',
-              onPressed: () {},
-              icon: const Icon(Icons.search)),
+          if (_searching && _query.isNotEmpty)
+            IconButton(
+              tooltip: 'Clear search',
+              onPressed: () => setState(() {
+                _query = '';
+                _searchController.clear();
+              }),
+              icon: const Icon(Icons.close),
+            ),
+          if (!_searching)
+            IconButton(
+                tooltip: 'Search',
+                onPressed: () => setState(() => _searching = true),
+                icon: const Icon(Icons.search)),
           IconButton(
               tooltip: 'Filter',
               onPressed: () {},
@@ -130,7 +166,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           return Center(
               child: Text('Could not load library: ${snapshot.error}'));
         final entries = snapshot.data ?? const <LibraryEntry>[];
-        if (entries.isEmpty) {
+        final query = _query.trim().toLowerCase();
+        final visible = query.isEmpty
+            ? entries
+            : entries.where((e) => e.title.toLowerCase().contains(query)).toList();
+        if (visible.isEmpty) {
           return Center(
               child: Padding(
                   padding: const EdgeInsets.all(28),
@@ -153,9 +193,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ])));
         }
         return ListView.builder(
-          itemCount: entries.length,
+          itemCount: visible.length,
           itemBuilder: (context, index) {
-            final item = entries[index];
+            final item = visible[index];
             return ListTile(
               leading:
                   const CircleAvatar(child: Icon(Icons.menu_book_outlined)),
