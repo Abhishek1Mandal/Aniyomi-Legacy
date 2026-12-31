@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app_shell.dart';
 import 'core/theme/app_theme.dart';
-import 'features/home/home_screen.dart';
 import 'features/library/library_screen.dart';
 import 'features/library/library_database.dart';
 import 'features/library/library_providers.dart';
@@ -70,8 +69,8 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
         ShellRoute(
           builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
           routes: [
-            GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
-            GoRoute(path: '/library', builder: (_, __) => const LibraryScreen()),
+            GoRoute(path: '/', builder: (_, __) => const LibraryScreen(kind: 'anime')),
+            GoRoute(path: '/library', builder: (_, __) => const LibraryScreen(kind: 'manga')),
             GoRoute(path: '/extensions', builder: (_, __) => const ExtensionsScreen()),
             GoRoute(path: '/updates', builder: (context, __) => DestinationScreen(title: AniyomiStrings.of(context)!.updates)),
             GoRoute(path: '/history', builder: (context, __) => DestinationScreen(title: AniyomiStrings.of(context)!.history)),
