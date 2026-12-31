@@ -34,13 +34,28 @@ class LibraryEntry {
       required this.kind,
       required this.categoryId,
       required this.status,
-      required this.createdAt});
+      required this.createdAt,
+      this.isDownloaded = false,
+      this.isBookmarked = false,
+      this.progress = 0,
+      this.totalItems = 0,
+      this.lastReadAt,
+      this.lastUpdateAt});
   final int id;
   final String title;
   final String kind;
   final int? categoryId;
   final String status;
   final int createdAt;
+  final bool isDownloaded;
+  final bool isBookmarked;
+  final int progress;
+  final int totalItems;
+  final int? lastReadAt;
+  final int? lastUpdateAt;
+
+  int get unreadCount => totalItems > progress ? totalItems - progress : 0;
+
   factory LibraryEntry.fromMap(Map<String, Object?> row) => LibraryEntry(
         id: row['id'] as int,
         title: row['title'] as String,
@@ -48,6 +63,12 @@ class LibraryEntry {
         categoryId: row['category_id'] as int?,
         status: row['status'] as String,
         createdAt: row['created_at'] as int,
+        isDownloaded: (row['is_downloaded'] as int? ?? 0) == 1,
+        isBookmarked: (row['is_bookmarked'] as int? ?? 0) == 1,
+        progress: row['progress'] as int? ?? 0,
+        totalItems: row['total_items'] as int? ?? 0,
+        lastReadAt: row['last_read_at'] as int?,
+        lastUpdateAt: row['last_update_at'] as int?,
       );
 }
 
@@ -73,7 +94,23 @@ class LibraryDatabase extends ChangeNotifier {
     final path = p.join(directory.path, 'aniyomi_legacy_library.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+              'ALTER TABLE library_entries ADD COLUMN is_downloaded INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              'ALTER TABLE library_entries ADD COLUMN is_bookmarked INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              'ALTER TABLE library_entries ADD COLUMN progress INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              'ALTER TABLE library_entries ADD COLUMN total_items INTEGER NOT NULL DEFAULT 0');
+          await db.execute(
+              'ALTER TABLE library_entries ADD COLUMN last_read_at INTEGER');
+          await db.execute(
+              'ALTER TABLE library_entries ADD COLUMN last_update_at INTEGER');
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE categories (
@@ -94,6 +131,12 @@ class LibraryDatabase extends ChangeNotifier {
             category_id INTEGER,
             status TEXT NOT NULL DEFAULT 'active',
             created_at INTEGER NOT NULL,
+            is_downloaded INTEGER NOT NULL DEFAULT 0,
+            is_bookmarked INTEGER NOT NULL DEFAULT 0,
+            progress INTEGER NOT NULL DEFAULT 0,
+            total_items INTEGER NOT NULL DEFAULT 0,
+            last_read_at INTEGER,
+            last_update_at INTEGER,
             FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL
           )
         ''');
@@ -255,7 +298,14 @@ class LibraryDatabase extends ChangeNotifier {
   }
 
   Future<int> addEntry(
-      {required String title, required String kind, int? categoryId}) async {
+      {required String title,
+      required String kind,
+      int? categoryId,
+      String status = 'active',
+      int progress = 0,
+      int totalItems = 0,
+      bool isDownloaded = false,
+      bool isBookmarked = false}) async {
     final clean = title.trim();
     if (clean.isEmpty) throw ArgumentError('Title cannot be empty.');
     final db = await database;
@@ -263,11 +313,37 @@ class LibraryDatabase extends ChangeNotifier {
       'title': clean,
       'kind': kind,
       'category_id': categoryId,
-      'status': 'active',
+      'status': status,
       'created_at': DateTime.now().millisecondsSinceEpoch,
+      'is_downloaded': isDownloaded ? 1 : 0,
+      'is_bookmarked': isBookmarked ? 1 : 0,
+      'progress': progress,
+      'total_items': totalItems,
     });
     notifyListeners();
     return id;
+  }
+
+  Future<void> updateEntry(LibraryEntry entry) async {
+    final db = await database;
+    await db.update(
+        'library_entries',
+        {
+          'title': entry.title,
+          'kind': entry.kind,
+          'category_id': entry.categoryId,
+          'status': entry.status,
+          'created_at': entry.createdAt,
+          'is_downloaded': entry.isDownloaded ? 1 : 0,
+          'is_bookmarked': entry.isBookmarked ? 1 : 0,
+          'progress': entry.progress,
+          'total_items': entry.totalItems,
+          'last_read_at': entry.lastReadAt,
+          'last_update_at': entry.lastUpdateAt,
+        },
+        where: 'id = ?',
+        whereArgs: [entry.id]);
+    notifyListeners();
   }
 
   Future<List<LibraryEntry>> entries(String kind, {int? categoryId}) async {
