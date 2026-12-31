@@ -14,6 +14,7 @@ import '../../settings/settings_store.dart';
 import '../data/catalogue_service.dart';
 import '../data/repository_store.dart';
 import '../models/extension_models.dart';
+import '../models/runtime_models.dart';
 
 // ---------------------------------------------------------------------------
 // Repository configuration
@@ -173,6 +174,27 @@ InstalledExtension _installedFromMap(Map<String, Object?> row) {
 /// Native install/uninstall/package-change events.
 final extensionEventsProvider = StreamProvider<Map<String, Object?>>((ref) {
   return ref.watch(extensionBridgeProvider).events;
+});
+
+/// All sources registered by installed, loadable extension APKs.
+///
+/// Each entry was instantiated natively through the Mihon-compatible
+/// extension runtime — no repository metadata is required.
+final runtimeSourcesProvider = FutureProvider<List<RuntimeSource>>((ref) async {
+  final bridge = ref.watch(extensionBridgeProvider);
+  final rows = await bridge.runtimeSources();
+  final installed = await bridge.installedExtensions();
+  final labels = <String, String>{
+    for (final e in installed)
+      (e['packageName'] ?? '').toString(): (e['label'] ?? '').toString(),
+  };
+  return rows
+      .map((row) => RuntimeSource.fromMap(
+            row,
+            extensionLabel:
+                labels[(row['packageName'] ?? '').toString()] ?? '',
+          ))
+      .toList();
 });
 
 // ---------------------------------------------------------------------------

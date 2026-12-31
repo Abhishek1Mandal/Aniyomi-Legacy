@@ -96,6 +96,131 @@ class LegacyExtensionBridge {
     return result ?? const {};
   }
 
+  // ------------------------------------------------------------------
+  // Extension runtime (executes installed Mihon/Tachiyomi APKs natively)
+  // ------------------------------------------------------------------
+
+  /// Loads every installed, loadable extension and returns all of their
+  /// registered sources (`id`, `name`, `lang`, `supportsLatest`,
+  /// `isConfigurable`, `packageName`, `nsfw`, ...).
+  Future<List<Map<String, Object?>>> runtimeSources() async {
+    final rows = await _channel.invokeListMethod<Object?>('sources');
+    return (rows ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, Object?>.from(row))
+        .toList();
+  }
+
+  /// Loads a single extension package and returns its sources.
+  Future<List<Map<String, Object?>>> loadSources(String packageName) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'loadSources',
+      {'packageName': packageName},
+    );
+    final rows = result?['sources'];
+    if (rows is! List) return const [];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, Object?>.from(row))
+        .toList();
+  }
+
+  /// Popular manga for [sourceId] at [page] (1-based).
+  /// Returns `{mangas: [...], hasNextPage: bool}`.
+  Future<Map<String, Object?>> popularManga(int sourceId, int page) =>
+      _mangaPage('popularManga', sourceId, page);
+
+  /// Latest updates for [sourceId] at [page].
+  Future<Map<String, Object?>> latestManga(int sourceId, int page) =>
+      _mangaPage('latestManga', sourceId, page);
+
+  /// Search/browse [sourceId]. [filterKey] + [selections] apply the filter
+  /// state previously returned by [sourceFilters].
+  Future<Map<String, Object?>> searchManga(
+    int sourceId,
+    int page,
+    String query, {
+    String? filterKey,
+    List<Map<String, Object?>>? selections,
+  }) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'searchManga',
+      {
+        'sourceId': sourceId,
+        'page': page,
+        'query': query,
+        'filterKey': filterKey,
+        'selections': selections,
+      }..removeWhere((_, v) => v == null),
+    );
+    return result ?? const {};
+  }
+
+  /// Returns `{key, filters}` where `filters` is the serialized filter tree
+  /// and `key` must be passed back to [searchManga].
+  Future<Map<String, Object?>> sourceFilters(int sourceId) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'sourceFilters',
+      {'sourceId': sourceId},
+    );
+    return result ?? const {};
+  }
+
+  /// Manga details + chapter list for a previously listed manga.
+  /// Returns the manga map plus `chapters: [...]` (each with a `key`).
+  Future<Map<String, Object?>> mangaDetails(int sourceId, String mangaKey) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'mangaDetails',
+      {'sourceId': sourceId, 'mangaKey': mangaKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Pages for a chapter. Returns `{pages: [{index,url,imageUrl,key}]}`.
+  Future<Map<String, Object?>> pageList(int sourceId, String chapterKey) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'pageList',
+      {'sourceId': sourceId, 'chapterKey': chapterKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Direct image URL for a page (may require source headers to load).
+  Future<String?> pageImageUrl(int sourceId, String pageKey) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'pageImageUrl',
+      {'sourceId': sourceId, 'pageKey': pageKey},
+    );
+    return result?['url']?.toString();
+  }
+
+  /// Downloads a page image through the extension's own HTTP stack
+  /// (cookies, headers, Cloudflare handling included).
+  /// Returns `{bytes: Uint8List, contentType: String}`.
+  Future<Map<String, Object?>> pageImage(int sourceId, String pageKey) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'pageImage',
+      {'sourceId': sourceId, 'pageKey': pageKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Drops all cached manga/chapter/page/filter/source objects.
+  Future<void> clearRuntimeCaches() =>
+      _channel.invokeMethod<void>('clearRuntimeCaches');
+
+  Future<Map<String, Object?>> _mangaPage(
+    String method,
+    int sourceId,
+    int page,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      method,
+      {'sourceId': sourceId, 'page': page},
+    );
+    return result ?? const {};
+  }
+
   /// Stream of install/uninstall results and package-change notifications.
   Stream<Map<String, Object?>> get events => _events
           .receiveBroadcastStream()

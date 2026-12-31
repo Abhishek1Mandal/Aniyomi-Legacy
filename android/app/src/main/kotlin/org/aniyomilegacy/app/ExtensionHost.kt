@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -16,6 +17,21 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.security.MessageDigest
+
+
+/**
+ * Extension manifests commonly encode the NSFW flag as an integer (0/1),
+ * while some packages use a Boolean. Bundle.getBoolean() throws when the
+ * stored value is an Integer, so read both representations safely.
+ */
+private fun Bundle.getBooleanCompat(key: String, default: Boolean = false): Boolean {
+    return when (val value = get(key)) {
+        is Boolean -> value
+        is Int -> value != 0
+        is Long -> value != 0L
+        else -> default
+    }
+}
 
 /**
  * Android host for the Mihon-compatible extension pipeline.
@@ -28,10 +44,15 @@ import java.security.MessageDigest
  *  - install/uninstall APKs through the system PackageInstaller session API,
  *  - stream install/uninstall results back to Dart over an EventChannel.
  *
- * The original Kotlin extension ABI (source-api DEX runtime) is not part of
- * this host yet; [runtimeStatus] reports that honestly.
+ * The Mihon-compatible Kotlin extension runtime ([ExtensionRuntime]) loads
+ * installed extension APKs through delegate-last class loaders and executes
+ * their `HttpSource` implementations.
  */
 class ExtensionHost(private val activity: FlutterActivity) {
+
+    init {
+        ExtensionRuntime.init(activity.application)
+    }
 
     fun configure(flutterEngine: FlutterEngine) {
         MethodChannel(
@@ -74,6 +95,20 @@ class ExtensionHost(private val activity: FlutterActivity) {
                 "installExtensionApk" -> installApkFilePicker(call, result)
                 "installApk" -> installApk(call, result)
                 "uninstallExtension" -> uninstallExtension(call, result)
+                "sources" -> respondRuntime(result) { ExtensionRuntime.allSources().map { it.toBridgeMap() } }
+                "loadSources" -> loadSources(call, result)
+                "popularManga" -> mangaList(call, result) { id, page -> ExtensionRuntime.popularManga(id, page) }
+                "latestManga" -> mangaList(call, result) { id, page -> ExtensionRuntime.latestManga(id, page) }
+                "searchManga" -> searchManga(call, result)
+                "sourceFilters" -> sourceOp(call, result) { id -> ExtensionRuntime.filters(id) }
+                "mangaDetails" -> mangaDetails(call, result)
+                "pageList" -> pageList(call, result)
+                "pageImageUrl" -> pageImageUrl(call, result)
+                "pageImage" -> pageImage(call, result)
+                "clearRuntimeCaches" -> {
+                    ExtensionRuntime.clearCaches()
+                    result.success(mapOf("cleared" to true))
+                }
                 else -> result.notImplemented()
             }
         } catch (error: Exception) {
@@ -91,12 +126,154 @@ class ExtensionHost(private val activity: FlutterActivity) {
         } catch (_: Exception) {
             -1
         }
-        return "Catalogue, download and package installation pipeline active. " +
-            "Detected $installed extension package(s) on device. " +
-            "The original Kotlin extension ABI runtime (source-api DEX loader) " +
-            "is not yet ported into this host, so extension sources cannot " +
-            "execute yet."
+        return "Mihon-compatible Kotlin extension runtime active " +
+            "(extension-lib 1.4/1.6, delegate-last class loading, Injekt DI). " +
+            "Detected $installed extension package(s) on device."
     }
+
+    // ------------------------------------------------------------------
+    // Runtime calls
+    // ------------------------------------------------------------------
+
+    private fun respondRuntime(
+        result: MethodChannel.Result,
+        block: suspend () -> Any?,
+    ) {
+        Thread {
+            try {
+                val value = kotlinx.coroutines.runBlocking { block() }
+                activity.runOnUiThread { result.success(value) }
+            } catch (error: Exception) {
+                activity.runOnUiThread {
+                    result.error("EXTENSION_RUNTIME", error.message, null)
+                }
+            }
+        }.start()
+    }
+
+    private fun sourceIdOf(call: MethodCall): Long? =
+        call.argument<Number>("sourceId")?.toLong()
+
+    private fun loadSources(call: MethodCall, result: MethodChannel.Result) {
+        val packageName = call.argument<String>("packageName")
+        if (packageName.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "packageName is required", null)
+            return
+        }
+        respondRuntime(result) {
+            val loaded = ExtensionRuntime.loadExtension(packageName)
+                ?: throw IllegalStateException("Extension $packageName failed to load")
+            mapOf("sources" to loaded.sources.map { it.toBridgeMap(loaded) })
+        }
+    }
+
+    private fun mangaList(
+        call: MethodCall,
+        result: MethodChannel.Result,
+        block: suspend (Long, Int) -> Map<String, Any?>,
+    ) {
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null) {
+            result.error("INVALID_ARGS", "sourceId is required", null)
+            return
+        }
+        val page = (call.argument<Number>("page") ?: 1).toInt().coerceAtLeast(1)
+        respondRuntime(result) { block(sourceId, page) }
+    }
+
+    private fun searchManga(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null) {
+            result.error("INVALID_ARGS", "sourceId is required", null)
+            return
+        }
+        val page = (call.argument<Number>("page") ?: 1).toInt().coerceAtLeast(1)
+        val query = call.argument<String>("query") ?: ""
+        val filterKey = call.argument<String>("filterKey")
+        @Suppress("UNCHECKED_CAST")
+        val selections = call.argument<List<Map<String, Any?>>>("selections")
+        respondRuntime(result) {
+            ExtensionRuntime.searchManga(sourceId, page, query, filterKey, selections)
+        }
+    }
+
+    private fun sourceOp(
+        call: MethodCall,
+        result: MethodChannel.Result,
+        block: suspend (Long) -> Map<String, Any?>,
+    ) {
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null) {
+            result.error("INVALID_ARGS", "sourceId is required", null)
+            return
+        }
+        respondRuntime(result) { block(sourceId) }
+    }
+
+    private fun mangaDetails(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        val mangaKey = call.argument<String>("mangaKey")
+        if (sourceId == null || mangaKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and mangaKey are required", null)
+            return
+        }
+        respondRuntime(result) { ExtensionRuntime.mangaDetails(sourceId, mangaKey) }
+    }
+
+    private fun pageList(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        val chapterKey = call.argument<String>("chapterKey")
+        if (sourceId == null || chapterKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and chapterKey are required", null)
+            return
+        }
+        respondRuntime(result) { ExtensionRuntime.pageList(sourceId, chapterKey) }
+    }
+
+    private fun pageImageUrl(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        val pageKey = call.argument<String>("pageKey")
+        if (sourceId == null || pageKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and pageKey are required", null)
+            return
+        }
+        respondRuntime(result) { ExtensionRuntime.imageUrl(sourceId, pageKey) }
+    }
+
+    private fun pageImage(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        val pageKey = call.argument<String>("pageKey")
+        if (sourceId == null || pageKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and pageKey are required", null)
+            return
+        }
+        respondRuntime(result) { ExtensionRuntime.pageImage(sourceId, pageKey) }
+    }
+
+    // ------------------------------------------------------------------
+    // Source serialization
+    // ------------------------------------------------------------------
+
+    private fun eu.kanade.tachiyomi.source.Source.toBridgeMap(
+        extension: ExtensionRuntime.LoadedExtension? = null,
+    ): Map<String, Any?> {
+        return mapOf(
+            "id" to id,
+            "name" to name,
+            "lang" to lang,
+            "language" to lang,
+            "supportsLatest" to supportsLatest,
+            "isConfigurable" to (this is eu.kanade.tachiyomi.source.ConfigurableSource),
+            "packageName" to extension?.packageName,
+            "versionName" to extension?.versionName,
+            "versionCode" to extension?.versionCode,
+            "libVersion" to extension?.libVersion,
+            "nsfw" to (extension?.nsfw ?: false),
+        )
+    }
+
+    private fun ExtensionRuntime.LoadedSource.toBridgeMap(): Map<String, Any?> =
+        source.toBridgeMap(extension)
 
     private fun installedExtensions(): List<Map<String, Any?>> {
         val pm = activity.packageManager
@@ -141,8 +318,8 @@ class ExtensionHost(private val activity: FlutterActivity) {
                     "extensionLibVersion" to (meta.getString("tachiyomi.extension.lib.version")
                         ?: meta.getString("tachiyomi.extension.core.version")
                         ?: meta.getString("aniyomi.extension.lib.version")),
-                    "nsfw" to (meta.getBoolean("tachiyomi.extension.nsfw", false)
-                        || meta.getBoolean("aniyomi.extension.nsfw", false)),
+                    "nsfw" to (meta.getBooleanCompat("tachiyomi.extension.nsfw")
+                        || meta.getBooleanCompat("aniyomi.extension.nsfw")),
                     "signingFingerprint" to signingFingerprintOf(info),
                     "apkPath" to appInfo.sourceDir,
                     "iconPng" to iconPng(appInfo),

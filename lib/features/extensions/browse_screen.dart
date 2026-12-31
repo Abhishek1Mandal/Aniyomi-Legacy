@@ -8,6 +8,7 @@ import 'models/extension_models.dart';
 import 'providers/extension_providers.dart';
 import 'ui/extension_details_screen.dart';
 import 'ui/extension_diagnostics_screen.dart';
+import 'ui/source_browser_screen.dart';
 
 /// Browse mirrors Mihon's Browse structure. Extension tabs display the real
 /// catalogue fetched from configured repositories; source tabs list the
@@ -61,13 +62,13 @@ class BrowseScreen extends ConsumerWidget {
             tabs: [for (final title in _tabs) Tab(text: title)],
           ),
         ),
-        body: TabBarView(children: [
-          const _SourceTab(kind: 'Anime', kindKey: 'anime'),
-          const _SourceTab(kind: 'Manga', kindKey: 'manga'),
-          const _ExtensionTab(kind: 'Anime', kindKey: 'anime'),
-          const _ExtensionTab(kind: 'Manga', kindKey: 'manga'),
-          const _MigrationTab(kind: 'Anime'),
-          const _MigrationTab(kind: 'Manga'),
+        body: const TabBarView(children: [
+          _SourceTab(kind: 'Anime', kindKey: 'anime'),
+          _SourceTab(kind: 'Manga', kindKey: 'manga'),
+          _ExtensionTab(kind: 'Anime', kindKey: 'anime'),
+          _ExtensionTab(kind: 'Manga', kindKey: 'manga'),
+          _MigrationTab(kind: 'Anime'),
+          _MigrationTab(kind: 'Manga'),
         ]),
       ),
     );
@@ -86,13 +87,24 @@ class _SourceTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final repos = ref.watch(extensionRepositoriesProvider(kindKey));
+    // The native runtime currently executes Mihon/Tachiyomi manga
+    // extensions only; anime sources use a different extension ecosystem.
+    if (kindKey != 'manga') {
+      return _EmptyBrowseState(
+        icon: Icons.travel_explore_outlined,
+        title: 'No $kind sources available',
+        message:
+            'The bundled extension runtime executes Mihon/Tachiyomi manga '
+            'extensions. Anime extension packages are not supported yet.',
+      );
+    }
+
+    final sources = ref.watch(runtimeSourcesProvider);
     final installed = ref.watch(installedExtensionsProvider);
-    final catalogue = ref.watch(extensionCatalogueProvider(kindKey));
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(extensionCatalogueProvider(kindKey));
+        ref.invalidate(runtimeSourcesProvider);
         ref.invalidate(installedExtensionsProvider);
       },
       child: ListView(
@@ -112,159 +124,74 @@ class _SourceTab extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 8),
-          if (repos.isEmpty)
-            _EmptyBrowseState(
-              icon: Icons.travel_explore_outlined,
-              title: 'No $kind repositories configured',
-              message:
-                  'Add an extension repository in Browse settings, install an extension, and its sources will appear here.',
-              action: () => context.push('/settings/browse'),
-            )
-          else
-            installed.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (e, _) => _EmptyBrowseState(
-                icon: Icons.error_outline,
-                title: 'Could not scan installed packages',
-                message: '$e',
-              ),
-              data: (packages) {
-                // Match installed packages against the catalogue to recover
-                // the source list published by the repository index.
-                final sourcesByPackage = <String, List<ExtensionSourceInfo>>{};
-                catalogue.whenData((bundle) {
-                  for (final ext in bundle.extensions) {
-                    sourcesByPackage[ext.packageName] = ext.sources;
-                  }
-                });
-                final rows = <_InstalledSource>[];
-                for (final pkg in packages) {
-                  for (final source in sourcesByPackage[pkg.packageName] ??
-                      const <ExtensionSourceInfo>[]) {
-                    if (source.name.isEmpty) continue;
-                    rows.add(_InstalledSource(pkg: pkg, source: source));
-                  }
-                }
-                if (rows.isEmpty) {
-                  return Column(children: [
-                    if (packages.isEmpty)
-                      _EmptyBrowseState(
-                        icon: Icons.extension_off_outlined,
-                        title: 'No $kind extensions installed',
-                        message:
-                            'Install an extension from the $kind Extensions tab. Its sources will be listed here.',
-                      )
-                    else
-                      _EmptyBrowseState(
-                        icon: Icons.travel_explore_outlined,
-                        title: 'No sources registered yet',
-                        message:
-                            '${packages.length} extension package(s) detected, but the repository index did not publish source metadata for them. '
-                            'The extension runtime is required before sources can be opened.',
+          sources.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(48),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (e, _) => _EmptyBrowseState(
+              icon: Icons.error_outline,
+              title: 'Extension runtime error',
+              message: '$e',
+            ),
+            data: (list) {
+              if (list.isEmpty) {
+                return installed.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (_, __) => const _EmptyBrowseState(
+                    icon: Icons.extension_off_outlined,
+                    title: 'No manga extensions installed',
+                    message:
+                        'Install a manga extension from the Manga Extensions tab. Its sources will be listed here and can be browsed immediately.',
+                  ),
+                  data: (packages) => _EmptyBrowseState(
+                    icon: Icons.extension_off_outlined,
+                    title: packages.isEmpty
+                        ? 'No manga extensions installed'
+                        : 'No sources could be loaded',
+                    message: packages.isEmpty
+                        ? 'Install a manga extension from the Manga Extensions tab. Its sources will be listed here and can be browsed immediately.'
+                        : '${packages.length} extension package(s) detected, but none produced a loadable source. Check the extension diagnostics screen for details.',
+                  ),
+                );
+              }
+              final sorted = [...list]
+                ..sort((a, b) => a.name.toLowerCase().compareTo(
+                    b.name.toLowerCase()));
+              return Column(children: [
+                for (final source in sorted)
+                  Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.travel_explore_outlined),
                       ),
-                    const _RuntimeNotice(),
-                  ]);
-                }
-                return Column(children: [
-                  for (final row in rows)
-                    Card(
-                      child: ListTile(
-                        leading: _InstalledIcon(package: row.pkg),
-                        title: Text(row.source.name),
-                        subtitle: Text(
-                          [
-                            row.pkg.label,
-                            if (row.source.language.isNotEmpty)
-                              row.source.language,
-                          ].join(' • '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      title: Text(source.name),
+                      subtitle: Text(
+                        [
+                          source.extensionLabel.isNotEmpty
+                              ? source.extensionLabel
+                              : source.packageName,
+                          source.lang.toUpperCase(),
+                          if (source.nsfw) 'NSFW',
+                        ].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SourceBrowserScreen(source: source),
                         ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _openSource(context, row),
                       ),
                     ),
-                  const _RuntimeNotice(),
-                ]);
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _openSource(BuildContext context, _InstalledSource row) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(row.source.name),
-        content: Text(
-          'Provided by ${row.pkg.label} (${row.pkg.packageName}).\n\n'
-          'The extension runtime is not yet ported into this build, so '
-          'browsing this source is unavailable. The package is installed '
-          'and detected correctly.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+                  ),
+              ]);
+            },
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _InstalledSource {
-  const _InstalledSource({required this.pkg, required this.source});
-  final InstalledExtension pkg;
-  final ExtensionSourceInfo source;
-}
-
-class _InstalledIcon extends StatelessWidget {
-  const _InstalledIcon({required this.package});
-  final InstalledExtension package;
-
-  @override
-  Widget build(BuildContext context) {
-    final bytes = package.iconPng;
-    if (bytes != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.memory(bytes, width: 40, height: 40, fit: BoxFit.cover),
-      );
-    }
-    return const CircleAvatar(child: Icon(Icons.travel_explore_outlined));
-  }
-}
-
-class _RuntimeNotice extends StatelessWidget {
-  const _RuntimeNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Padding(
-        padding: EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.info_outline, size: 20),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Sources are listed from repository metadata and installed '
-                'packages. Executing source code requires the Kotlin '
-                'extension runtime, which is not yet ported — no manga data '
-                'is fetched until then.',
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

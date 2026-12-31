@@ -2,6 +2,9 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Required for the QuickJS Android artifact used by the extension
+        // JavaScriptEngine (com.github.zhanghai.quickjs-java).
+        maven("https://jitpack.io")
     }
 }
 
