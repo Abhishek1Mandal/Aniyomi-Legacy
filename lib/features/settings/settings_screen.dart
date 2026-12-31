@@ -18,6 +18,7 @@ class SettingsScreen extends StatelessWidget {
       _SettingsEntry(s.library, s.librarySubtitle, Icons.library_books_outlined, '/settings/library', s.librarySubtitle),
       _SettingsEntry(s.reader, s.readerSubtitle, Icons.menu_book_outlined, '/settings/reader', s.readerSubtitle),
       const _SettingsEntry('Player', 'Video player configuration and playback controls', Icons.play_circle_outline, '/settings/player', 'Player'),
+      const _SettingsEntry('Tracking', 'Tracking services and synchronization', Icons.sync_alt, '/settings/tracking', 'Tracking'),
     ];
     return Scaffold(
       appBar: AppBar(title: Text(s.settings)),

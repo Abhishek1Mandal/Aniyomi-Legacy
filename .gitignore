@@ -16,3 +16,6 @@ android/app/*.keystore
 .idea/
 .vscode/
 *.md
+
+# Private application configuration
+.config

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,7 @@ import 'features/settings/appearance_language_screen.dart';
 import 'features/settings/library_settings_screen.dart';
 import 'features/settings/settings_store.dart';
 import 'features/settings/player_settings_screen.dart';
+import 'features/settings/tracking_settings_screen.dart';
 import 'localization/aniyomi_strings.dart';
 
 Future<void> main() async {
@@ -62,12 +66,30 @@ class AniyomiLegacyApp extends ConsumerStatefulWidget {
 
 class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
   late final GoRouter _router;
+  StreamSubscription<Uri>? _deepLinks;
 
   @override
   void initState() {
     super.initState();
+    try {
+      _deepLinks = AppLinks().uriLinkStream.handleError((_) {}).listen(_handleDeepLink);
+      unawaited(AppLinks().getInitialLink().then((uri) {
+        if (uri != null) _handleDeepLink(uri);
+      }).catchError((_) {}));
+    } catch (_) {}
     _router = GoRouter(
       initialLocation: widget.initialLocation,
+      redirect: (context, state) {
+        final scheme = state.uri.scheme;
+        if (scheme.isEmpty || scheme == 'http' || scheme == 'https') return null;
+        final config = _router.routerDelegate.currentConfiguration;
+        var location = config.lastOrNull?.matchedLocation ?? '';
+        if (location.isEmpty) {
+          final pending = ref.read(settingsStoreProvider)['tracking.oauth_service'];
+          location = pending == null ? '/' : '/settings/tracking';
+        }
+        return location;
+      },
       routes: [
         ShellRoute(
           builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
@@ -84,6 +106,7 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
               ]),
               GoRoute(path: 'library', builder: (_, __) => const LibrarySettingsScreen()),
               GoRoute(path: 'reader', builder: (_, __) => const ReaderSettingsScreen()),
+              GoRoute(path: 'tracking', builder: (_, __) => const TrackingSettingsScreen()),
               GoRoute(path: 'player', builder: (_, __) => const PlayerSettingsScreen(), routes: [
                 GoRoute(path: ':category', builder: (_, state) => PlayerSettingsCategoryScreen(category: state.pathParameters['category']!)),
               ]),
@@ -100,8 +123,14 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
     );
   }
 
+  void _handleDeepLink(Uri uri) {
+    if (!mounted) return;
+    unawaited(handleTrackingDeepLink(uri, ref));
+  }
+
   @override
   void dispose() {
+    _deepLinks?.cancel();
     _router.dispose();
     super.dispose();
   }

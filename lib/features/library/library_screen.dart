@@ -25,6 +25,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   int _page = 0;
   bool _initialPageSet = false;
   bool _gridMode = true;
+  late final LibraryDatabase _db;
 
   String get _kindLabel => widget.kind == 'anime' ? 'Anime' : 'Manga';
 
@@ -37,14 +38,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   void initState() {
     super.initState();
-    final db = ref.read(libraryDatabaseProvider);
-    db.addListener(_loadCategories);
+    _db = ref.read(libraryDatabaseProvider);
+    _db.addListener(_loadCategories);
     _loadCategories();
   }
 
   @override
   void dispose() {
-    ref.read(libraryDatabaseProvider).removeListener(_loadCategories);
+    _db.removeListener(_loadCategories);
     _pageController.dispose();
     _searchController.dispose();
     super.dispose();
