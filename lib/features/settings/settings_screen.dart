@@ -17,6 +17,7 @@ class SettingsScreen extends StatelessWidget {
       _SettingsEntry(s.appearance, s.settingsDescription, Icons.palette_outlined, '/settings/appearance', s.theme),
       _SettingsEntry(s.library, s.librarySubtitle, Icons.library_books_outlined, '/settings/library', s.librarySubtitle),
       _SettingsEntry(s.reader, s.readerSubtitle, Icons.menu_book_outlined, '/settings/reader', s.readerSubtitle),
+      const _SettingsEntry('Player', 'Video player configuration and playback controls', Icons.play_circle_outline, '/settings/player', 'Player'),
     ];
     return Scaffold(
       appBar: AppBar(title: Text(s.settings)),
@@ -71,16 +72,17 @@ class _SettingsInfoCard extends StatelessWidget {
 }
 
 class SettingsCategoryScreen extends ConsumerWidget {
-  const SettingsCategoryScreen({required this.title, required this.groups, super.key});
+  const SettingsCategoryScreen({required this.title, required this.groups, this.actions = const [], super.key});
   final String title;
   final Map<String, List<SettingDefinition>> groups;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final values = ref.watch(settingsStoreProvider);
     final store = ref.read(settingsStoreProvider.notifier);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: actions),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
         children: [
@@ -190,7 +192,7 @@ class _PreferenceControl extends StatelessWidget {
           final controller = TextEditingController(text: current?.toString() ?? '');
           final result = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
             title: Text(d.title),
-            content: TextField(controller: controller, autofocus: true),
+            content: TextField(controller: controller, autofocus: true, minLines: d.key == 'player.torrents.trackers' ? 5 : 1, maxLines: d.key == 'player.torrents.trackers' ? 12 : 1, keyboardType: d.key == 'player.torrents.trackers' ? TextInputType.multiline : TextInputType.text),
             actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save'))],
           ));
           if (result != null) await store.setValue(d.key, result);

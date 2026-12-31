@@ -19,6 +19,7 @@ import 'features/settings/appearance_settings_screen.dart';
 import 'features/settings/appearance_language_screen.dart';
 import 'features/settings/library_settings_screen.dart';
 import 'features/settings/settings_store.dart';
+import 'features/settings/player_settings_screen.dart';
 import 'localization/aniyomi_strings.dart';
 
 Future<void> main() async {
@@ -83,6 +84,9 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
               ]),
               GoRoute(path: 'library', builder: (_, __) => const LibrarySettingsScreen()),
               GoRoute(path: 'reader', builder: (_, __) => const ReaderSettingsScreen()),
+              GoRoute(path: 'player', builder: (_, __) => const PlayerSettingsScreen(), routes: [
+                GoRoute(path: ':category', builder: (_, state) => PlayerSettingsCategoryScreen(category: state.pathParameters['category']!)),
+              ]),
             ]),
           ],
         ),
