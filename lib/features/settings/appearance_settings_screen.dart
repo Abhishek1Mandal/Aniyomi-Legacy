@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../l10n/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import 'appearance_runtime.dart';
 import 'settings_store.dart';
+import '../../localization/aniyomi_strings.dart';
 
 class AppearanceSettingsScreen extends ConsumerWidget {
   const AppearanceSettingsScreen({super.key});
@@ -21,7 +21,7 @@ class AppearanceSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final strings = AppLocalizations.of(context)!;
+    final strings = AniyomiStrings.of(context)!;
     final values = ref.watch(settingsStoreProvider);
     final store = ref.read(settingsStoreProvider.notifier);
     final themeMode = values['appearance.theme_mode'] as String? ?? 'system';
@@ -175,8 +175,8 @@ class AppearanceSettingsScreen extends ConsumerWidget {
     );
   }
 
-  String _themeModeLabel(AppLocalizations s, String value) => switch (value) { 'light' => s.light, 'dark' => s.dark, _ => s.followSystem };
-  String _languageLabel(AppLocalizations s, String value) => switch (value) { 'en' => s.english, 'hi' => s.hindi, 'te' => s.telugu, _ => s.systemDefault };
+  String _themeModeLabel(AniyomiStrings s, String value) => switch (value) { 'light' => s.light, 'dark' => s.dark, _ => s.followSystem };
+  String _languageLabel(AniyomiStrings s, String value) => switch (value) { 'en' => s.english, 'hi' => s.hindi, 'te' => s.telugu, _ => s.systemDefault };
 }
 
 extension _FirstOrNull<T> on Iterable<T> {

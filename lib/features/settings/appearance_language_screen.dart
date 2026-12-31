@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../l10n/app_localizations.dart';
+import '../../localization/aniyomi_strings.dart';
 import 'settings_store.dart';
 
 class AppearanceLanguageScreen extends ConsumerWidget {
@@ -8,7 +8,7 @@ class AppearanceLanguageScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     final selected = ref.watch(settingsStoreProvider)['appearance.language'] as String? ?? 'system';
     final store = ref.read(settingsStoreProvider.notifier);
     final options = <(String, String, String)>[

@@ -49,38 +49,6 @@ const appearanceGroups = <String, List<SettingDefinition>>{
   ],
 };
 
-const libraryGroups = <String, List<SettingDefinition>>{
-  'General categories': [
-    SettingDefinition(key: 'library.categorized_display', title: 'Categorized display settings', description: 'Keep display preferences independently for each category.', defaultValue: true),
-    SettingDefinition(key: 'library.hide_hidden_categories', title: 'Hide hidden categories', defaultValue: true),
-    SettingDefinition(key: 'library.default_anime_category', title: 'Default anime category', type: SettingType.choice, defaultValue: 'default', options: [SettingOption('default', 'Default'), SettingOption('watching', 'Watching'), SettingOption('planned', 'Plan to watch'), SettingOption('completed', 'Completed')]),
-    SettingDefinition(key: 'library.default_manga_category', title: 'Default manga category', type: SettingType.choice, defaultValue: 'default', options: [SettingOption('default', 'Default'), SettingOption('reading', 'Reading'), SettingOption('planned', 'Plan to read'), SettingOption('completed', 'Completed')]),
-  ],
-  'Library updates': [
-    SettingDefinition(key: 'library.update_interval', title: 'Automatic update interval', type: SettingType.choice, defaultValue: '24', options: [SettingOption('0', 'Never'), SettingOption('12', 'Every 12 hours'), SettingOption('24', 'Every 24 hours'), SettingOption('48', 'Every 48 hours'), SettingOption('72', 'Every 72 hours')]),
-    SettingDefinition(key: 'library.update_restriction', title: 'Update restrictions', type: SettingType.multiChoice, defaultValue: ['wifi'], options: [SettingOption('wifi', 'Wi-Fi only'), SettingOption('charging', 'While charging'), SettingOption('idle', 'When device is idle')]),
-    SettingDefinition(key: 'library.refresh_metadata', title: 'Refresh metadata', description: 'Refresh titles and details during library updates.', defaultValue: false),
-    SettingDefinition(key: 'library.smart_update', title: 'Smart update', description: 'Avoid unnecessary updates when possible.', defaultValue: true),
-    SettingDefinition(key: 'library.show_update_badge', title: 'Show update tab badge', defaultValue: true),
-    SettingDefinition(key: 'library.update_anime_categories', title: 'Anime categories to update', type: SettingType.multiChoice, defaultValue: ['all'], options: [SettingOption('all', 'All categories'), SettingOption('watching', 'Watching'), SettingOption('planned', 'Plan to watch'), SettingOption('completed', 'Completed'), SettingOption('on_hold', 'On hold')]),
-    SettingDefinition(key: 'library.update_manga_categories', title: 'Manga categories to update', type: SettingType.multiChoice, defaultValue: ['all'], options: [SettingOption('all', 'All categories'), SettingOption('reading', 'Reading'), SettingOption('planned', 'Plan to read'), SettingOption('completed', 'Completed'), SettingOption('on_hold', 'On hold')]),
-  ],
-  'Season updates': [
-    SettingDefinition(key: 'library.season_refresh', title: 'Refresh season metadata', defaultValue: true),
-    SettingDefinition(key: 'library.season_update', title: 'Update seasonal anime', defaultValue: true),
-  ],
-  'Manga behaviour': [
-    SettingDefinition(key: 'library.chapter_swipe_start', title: 'Swipe start action', type: SettingType.choice, defaultValue: 'unread', options: [SettingOption('none', 'None'), SettingOption('read', 'Mark as read'), SettingOption('unread', 'Mark as unread'), SettingOption('download', 'Download')]),
-    SettingDefinition(key: 'library.chapter_swipe_end', title: 'Swipe end action', type: SettingType.choice, defaultValue: 'download', options: [SettingOption('none', 'None'), SettingOption('read', 'Mark as read'), SettingOption('unread', 'Mark as unread'), SettingOption('download', 'Download')]),
-    SettingDefinition(key: 'library.duplicate_chapter_read', title: 'Mark duplicate chapters as read', type: SettingType.multiChoice, defaultValue: [], options: [SettingOption('same_title', 'Same title'), SettingOption('same_number', 'Same chapter number'), SettingOption('same_scanlator', 'Same scanlator')]),
-  ],
-  'Anime behaviour': [
-    SettingDefinition(key: 'library.episode_swipe_start', title: 'Swipe start action', type: SettingType.choice, defaultValue: 'seen', options: [SettingOption('none', 'None'), SettingOption('seen', 'Mark as seen'), SettingOption('unseen', 'Mark as unseen'), SettingOption('download', 'Download')]),
-    SettingDefinition(key: 'library.episode_swipe_end', title: 'Swipe end action', type: SettingType.choice, defaultValue: 'download', options: [SettingOption('none', 'None'), SettingOption('seen', 'Mark as seen'), SettingOption('unseen', 'Mark as unseen'), SettingOption('download', 'Download')]),
-    SettingDefinition(key: 'library.duplicate_episode_seen', title: 'Mark duplicate episodes as seen', type: SettingType.multiChoice, defaultValue: [], options: [SettingOption('same_title', 'Same title'), SettingOption('same_number', 'Same episode number'), SettingOption('same_season', 'Same season')]),
-  ],
-};
-
 const readerGroups = <String, List<SettingDefinition>>{
   'General': [
     SettingDefinition(key: 'reader.default_mode', title: 'Default viewer', type: SettingType.choice, defaultValue: 'left_to_right', options: [SettingOption('left_to_right', 'Left to right'), SettingOption('right_to_left', 'Right to left'), SettingOption('vertical', 'Vertical'), SettingOption('webtoon', 'Webtoon'), SettingOption('continuous_vertical', 'Continuous vertical')]),

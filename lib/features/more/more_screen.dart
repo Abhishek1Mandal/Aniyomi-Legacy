@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../l10n/app_localizations.dart';
 import '../settings/settings_store.dart';
+import '../../localization/aniyomi_strings.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     final nav = ref.watch(settingsStoreProvider)['appearance.navigation_style'] as String? ?? 'MOVE_MANGA_TO_MORE';
     final hidden = switch (nav) {
       'MOVE_UPDATES_TO_MORE' => (s.updates, Icons.update, '/updates'),

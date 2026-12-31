@@ -9,20 +9,30 @@ import 'app/app_shell.dart';
 import 'core/theme/app_theme.dart';
 import 'features/home/home_screen.dart';
 import 'features/library/library_screen.dart';
+import 'features/library/library_database.dart';
+import 'features/library/library_providers.dart';
 import 'features/extensions/extensions_screen.dart';
 import 'features/more/more_screen.dart';
 import 'features/placeholder/destination_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/appearance_settings_screen.dart';
 import 'features/settings/appearance_language_screen.dart';
+import 'features/settings/library_settings_screen.dart';
 import 'features/settings/settings_store.dart';
-import 'l10n/app_localizations.dart';
+import 'localization/aniyomi_strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting();
   final preferences = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(preferences);
+  final libraryDatabase = LibraryDatabase();
+  final migratedDefaults = await libraryDatabase.migrateLegacyPreferences(settingsStore.state);
+  for (final entry in migratedDefaults.entries) {
+    if (settingsStore.state[entry.key] == null) {
+      await settingsStore.setValue(entry.key, entry.value);
+    }
+  }
   final start = settingsStore.getValue<String>('appearance.start_screen', 'ANIME');
   final initialLocation = switch (start) {
     'MANGA' => '/library',
@@ -32,7 +42,10 @@ Future<void> main() async {
     _ => '/',
   };
   runApp(ProviderScope(
-    overrides: [settingsStoreProvider.overrideWith((ref) => settingsStore)],
+    overrides: [
+      settingsStoreProvider.overrideWith((ref) => settingsStore),
+      libraryDatabaseProvider.overrideWith((ref) => libraryDatabase),
+    ],
     child: AniyomiLegacyApp(initialLocation: initialLocation),
   ));
 }
@@ -60,8 +73,8 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
             GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
             GoRoute(path: '/library', builder: (_, __) => const LibraryScreen()),
             GoRoute(path: '/extensions', builder: (_, __) => const ExtensionsScreen()),
-            GoRoute(path: '/updates', builder: (context, __) => DestinationScreen(title: AppLocalizations.of(context)!.updates)),
-            GoRoute(path: '/history', builder: (context, __) => DestinationScreen(title: AppLocalizations.of(context)!.history)),
+            GoRoute(path: '/updates', builder: (context, __) => DestinationScreen(title: AniyomiStrings.of(context)!.updates)),
+            GoRoute(path: '/history', builder: (context, __) => DestinationScreen(title: AniyomiStrings.of(context)!.history)),
             GoRoute(path: '/more', builder: (_, __) => const MoreScreen()),
             GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen(), routes: [
               GoRoute(path: 'appearance', builder: (_, __) => const AppearanceSettingsScreen(), routes: [
@@ -97,12 +110,12 @@ class _AniyomiLegacyAppState extends ConsumerState<AniyomiLegacyApp> {
     final locale = language == 'system' ? null : Locale(language);
 
     return MaterialApp.router(
-      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
+      onGenerateTitle: (context) => AniyomiStrings.of(context)!.appTitle,
       debugShowCheckedModeBanner: false,
       locale: locale,
-      supportedLocales: AppLocalizations.supportedLocales,
+      supportedLocales: AniyomiStrings.supportedLocales,
       localizationsDelegates: const [
-        AppLocalizations.delegate,
+        AniyomiStrings.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

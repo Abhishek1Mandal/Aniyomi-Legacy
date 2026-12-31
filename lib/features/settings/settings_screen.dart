@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../l10n/app_localizations.dart';
 import 'settings_catalog.dart';
 import 'settings_store.dart';
+import '../../localization/aniyomi_strings.dart';
 
 
 class SettingsScreen extends StatelessWidget {
@@ -12,7 +12,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     final items = [
       _SettingsEntry(s.appearance, s.settingsDescription, Icons.palette_outlined, '/settings/appearance', s.theme),
       _SettingsEntry(s.library, s.librarySubtitle, Icons.library_books_outlined, '/settings/library', s.librarySubtitle),
@@ -234,122 +234,6 @@ class ReaderSettingsScreen extends StatelessWidget {
   const ReaderSettingsScreen({super.key});
   @override
   Widget build(BuildContext context) => const SettingsCategoryScreen(title: 'Reader', groups: readerGroups);
-}
-
-class LibrarySettingsScreen extends ConsumerWidget {
-  const LibrarySettingsScreen({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final values = ref.watch(settingsStoreProvider);
-    final store = ref.read(settingsStoreProvider.notifier);
-    final manga = values['library.manga_categories'] as List<String>? ?? ['Reading', 'Plan to read', 'Completed', 'On hold'];
-    final anime = values['library.anime_categories'] as List<String>? ?? ['Watching', 'Plan to watch', 'Completed', 'On hold'];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Library')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
-        children: [
-          _groupHeader(context, 'GENERAL CATEGORIES'),
-          Card(child: Column(children: [
-            ListTile(title: const Text('Edit anime categories'), subtitle: Text('${anime.length} categories'), trailing: const Icon(Icons.chevron_right), onTap: () => _editCategories(context, store, 'Anime categories', 'library.anime_categories', anime)),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-            ListTile(title: const Text('Edit manga categories'), subtitle: Text('${manga.length} categories'), trailing: const Icon(Icons.chevron_right), onTap: () => _editCategories(context, store, 'Manga categories', 'library.manga_categories', manga)),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-            _PreferenceControl(definition: libraryGroups['General categories']![2], values: values, store: store),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-            _PreferenceControl(definition: libraryGroups['General categories']![3], values: values, store: store),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-            _PreferenceControl(definition: libraryGroups['General categories']![0], values: values, store: store),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-            _PreferenceControl(definition: libraryGroups['General categories']![1], values: values, store: store),
-          ])),
-          for (final group in libraryGroups.entries.skip(1)) ...[
-            _groupHeader(context, group.key.toUpperCase()),
-            Card(child: Column(children: [
-              for (var i = 0; i < group.value.length; i++) ...[
-                _PreferenceControl(definition: group.value[i], values: values, store: store),
-                if (i != group.value.length - 1) const Divider(height: 1, indent: 16, endIndent: 16),
-              ],
-            ])),
-          ],
-          const SizedBox(height: 12),
-          Card(child: ListTile(leading: const Icon(Icons.info_outline), title: const Text('Library data protection'), subtitle: const Text('Category definitions and preferences are stored locally. These settings do not delete library entries, reading progress, bookmarks or downloaded files.'))),
-        ],
-      ),
-    );
-  }
-
-  Widget _groupHeader(BuildContext context, String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
-    child: Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary, letterSpacing: 1.1)),
-  );
-
-  Future<void> _editCategories(BuildContext context, SettingsStore store, String title, String key, List<String> current) async {
-    final result = await showDialog<List<String>>(context: context, builder: (dialogContext) => _CategoryEditorDialog(title: title, initial: current));
-    if (result != null) await store.setValue(key, result);
-  }
-}
-
-class _CategoryEditorDialog extends StatefulWidget {
-  const _CategoryEditorDialog({required this.title, required this.initial});
-  final String title;
-  final List<String> initial;
-  @override
-  State<_CategoryEditorDialog> createState() => _CategoryEditorDialogState();
-}
-class _CategoryEditorDialogState extends State<_CategoryEditorDialog> {
-  late final List<String> items = [...widget.initial];
-  final input = TextEditingController();
-  @override
-  void dispose() { input.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [Expanded(child: TextField(controller: input, decoration: const InputDecoration(hintText: 'New category', isDense: true), onSubmitted: (_) => _add())), IconButton(onPressed: _add, icon: const Icon(Icons.add_circle_outline))]),
-      const SizedBox(height: 12),
-      SizedBox(height: 280, child: ReorderableListView(
-        shrinkWrap: true,
-        children: [for (final item in items) ListTile(
-          key: ValueKey(item),
-          title: Text(item),
-          leading: const Icon(Icons.drag_handle),
-          trailing: PopupMenuButton<String>(
-            onSelected: (action) async {
-              if (action == 'delete') {
-                setState(() => items.remove(item));
-              } else if (action == 'rename') {
-                final controller = TextEditingController(text: item);
-                final renamed = await showDialog<String>(
-                  context: context,
-                  builder: (dialogContext) => AlertDialog(
-                    title: const Text('Rename category'),
-                    content: TextField(controller: controller, autofocus: true),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-                      FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Save')),
-                    ],
-                  ),
-                );
-                if (renamed != null && renamed.isNotEmpty && !items.contains(renamed)) {
-                  final index = items.indexOf(item);
-                  setState(() => items[index] = renamed);
-                }
-                controller.dispose();
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'rename', child: Text('Rename')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
-          ),
-        )],
-        onReorder: (oldIndex, newIndex) => setState(() { if (newIndex > oldIndex) newIndex--; final item = items.removeAt(oldIndex); items.insert(newIndex, item); }),
-      )),
-    ])),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, items), child: const Text('Save'))],
-  );
-  void _add() { final value = input.text.trim(); if (value.isNotEmpty && !items.contains(value)) setState(() { items.add(value); input.clear(); }); }
 }
 
 extension _FirstOrNullExtension<T> on Iterable<T> {

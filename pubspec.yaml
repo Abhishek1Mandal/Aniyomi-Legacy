@@ -1,7 +1,7 @@
 name: aniyomi_legacy
 description: Flutter modernization project based on the archived Aniyomi source.
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0+4
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
@@ -15,7 +15,9 @@ dependencies:
   dio: ^5.8.0+1
   drift: ^2.25.1
   path_provider: ^2.1.5
+  path: ^1.9.1
   shared_preferences: ^2.5.2
+  sqflite: ^2.4.2
   cached_network_image: ^3.4.1
   permission_handler: ^11.4.0
   file_picker: ^9.0.2
@@ -23,10 +25,14 @@ dependencies:
   flutter_secure_storage: ^9.2.4
   url_launcher: ^6.3.1
   collection: ^1.19.1
+  xml: ^6.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
-  generate: true
+  assets:
+    - assets/moko-resources/base/strings.xml
+    - assets/moko-resources/hi/strings.xml
+    - assets/moko-resources/te/strings.xml

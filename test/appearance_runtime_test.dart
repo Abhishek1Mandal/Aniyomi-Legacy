@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:aniyomi_legacy/features/settings/appearance_runtime.dart';
 
 void main() {
+  setUpAll(() => initializeDateFormatting());
+
   group('AppearanceRuntime', () {
     test('formats the supported explicit date patterns', () {
       final date = DateTime(2026, 12, 30);

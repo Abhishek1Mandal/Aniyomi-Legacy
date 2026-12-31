@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../l10n/app_localizations.dart';
+import '../../localization/aniyomi_strings.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
   @override
   Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     return CustomScrollView(slivers: [
       SliverAppBar.large(title: Text(s.appTitle), actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search_rounded))]),
       SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

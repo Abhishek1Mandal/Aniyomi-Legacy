@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../l10n/app_localizations.dart';
 import '../features/settings/settings_store.dart';
+import '../localization/aniyomi_strings.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({required this.location, required this.child, super.key});
@@ -11,7 +11,7 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     final values = ref.watch(settingsStoreProvider);
     final navStyle = values['appearance.navigation_style'] as String? ?? 'MOVE_MANGA_TO_MORE';
     final tabletMode = values['appearance.tablet_ui'] as String? ?? 'automatic';

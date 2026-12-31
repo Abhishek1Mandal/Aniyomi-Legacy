@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/platform/legacy_extension_bridge.dart';
-import '../../l10n/app_localizations.dart';
+import '../../localization/aniyomi_strings.dart';
 
 class ExtensionsScreen extends StatefulWidget {
   const ExtensionsScreen({super.key});
@@ -14,7 +14,7 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
   bool _busy = false;
 
   Future<void> _inspect() async {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     setState(() { _busy = true; _status = s.checkingBridge; });
     final result = await _bridge.getRuntimeStatus();
     if (!mounted) return;
@@ -23,7 +23,7 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
+    final s = AniyomiStrings.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(s.browse)),
       body: ListView(padding: const EdgeInsets.all(20), children: [
