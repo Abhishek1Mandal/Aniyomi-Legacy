@@ -197,6 +197,26 @@ final runtimeSourcesProvider = FutureProvider<List<RuntimeSource>>((ref) async {
       .toList();
 });
 
+/// All anime sources registered by installed, loadable anime extension APKs
+/// (Aniyomi `animesource` ABI, extensions-lib 14/16/17).
+final runtimeAnimeSourcesProvider =
+    FutureProvider<List<RuntimeSource>>((ref) async {
+  final bridge = ref.watch(extensionBridgeProvider);
+  final rows = await bridge.animeSources();
+  final installed = await bridge.installedExtensions();
+  final labels = <String, String>{
+    for (final e in installed)
+      (e['packageName'] ?? '').toString(): (e['label'] ?? '').toString(),
+  };
+  return rows
+      .map((row) => RuntimeSource.fromMap(
+            row,
+            extensionLabel:
+                labels[(row['packageName'] ?? '').toString()] ?? '',
+          ))
+      .toList();
+});
+
 // ---------------------------------------------------------------------------
 // Merged catalogue + installed state
 // ---------------------------------------------------------------------------

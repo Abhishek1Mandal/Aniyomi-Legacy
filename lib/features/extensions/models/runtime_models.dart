@@ -231,3 +231,221 @@ class SourceFilterList {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Anime runtime models (Aniyomi `animesource` ABI)
+// ---------------------------------------------------------------------------
+
+/// An anime entry returned by popular/latest/search listings.
+class RuntimeAnime {
+  const RuntimeAnime({
+    required this.key,
+    required this.url,
+    required this.title,
+    this.thumbnailUrl,
+    this.backgroundUrl,
+    this.artist,
+    this.author,
+    this.status = 0,
+    this.description,
+    this.genre,
+    this.genres = const [],
+    this.initialized = false,
+    this.updateStrategy,
+    this.fetchType,
+    this.seasonNumber,
+  });
+
+  /// Opaque key used for `animeDetails` calls; valid until caches are cleared.
+  final String key;
+  final String url;
+  final String title;
+  final String? thumbnailUrl;
+  final String? backgroundUrl;
+  final String? artist;
+  final String? author;
+  final int status;
+  final String? description;
+  final String? genre;
+  final List<String> genres;
+  final bool initialized;
+  final String? updateStrategy;
+  final String? fetchType;
+  final double? seasonNumber;
+
+  factory RuntimeAnime.fromMap(Map<String, Object?> map) {
+    return RuntimeAnime(
+      key: (map['key'] ?? '').toString(),
+      url: (map['url'] ?? '').toString(),
+      title: (map['title'] ?? 'Untitled').toString(),
+      thumbnailUrl: map['thumbnailUrl']?.toString(),
+      backgroundUrl: map['backgroundUrl']?.toString(),
+      artist: map['artist']?.toString(),
+      author: map['author']?.toString(),
+      status: (map['status'] as num?)?.toInt() ?? 0,
+      description: map['description']?.toString(),
+      genre: map['genre']?.toString(),
+      genres: (map['genres'] as List?)
+              ?.map((g) => g.toString())
+              .toList() ??
+          const [],
+      initialized: map['initialized'] == true,
+      updateStrategy: map['updateStrategy']?.toString(),
+      fetchType: map['fetchType']?.toString(),
+      seasonNumber: (map['seasonNumber'] as num?)?.toDouble(),
+    );
+  }
+}
+
+class AnimePage {
+  const AnimePage({required this.animes, required this.hasNextPage});
+  final List<RuntimeAnime> animes;
+  final bool hasNextPage;
+
+  static AnimePage fromResult(Map<String, Object?> result) {
+    final rows = result['animes'];
+    return AnimePage(
+      animes: rows is List
+          ? rows
+              .whereType<Map>()
+              .map((m) => RuntimeAnime.fromMap(Map<String, Object?>.from(m)))
+              .toList()
+          : const [],
+      hasNextPage: result['hasNextPage'] == true,
+    );
+  }
+}
+
+/// An episode inside an anime's episode list.
+class RuntimeEpisode {
+  const RuntimeEpisode({
+    required this.key,
+    required this.url,
+    required this.name,
+    this.episodeNumber = -1,
+    this.fillermark = false,
+    this.scanlator,
+    this.dateUpload = 0,
+    this.summary,
+    this.previewUrl,
+  });
+
+  final String key;
+  final String url;
+  final String name;
+  final double episodeNumber;
+  final bool fillermark;
+  final String? scanlator;
+  final int dateUpload;
+  final String? summary;
+  final String? previewUrl;
+
+  factory RuntimeEpisode.fromMap(Map<String, Object?> map) {
+    return RuntimeEpisode(
+      key: (map['key'] ?? '').toString(),
+      url: (map['url'] ?? '').toString(),
+      name: (map['name'] ?? '').toString(),
+      episodeNumber: (map['episodeNumber'] as num?)?.toDouble() ?? -1,
+      fillermark: map['fillermark'] == true,
+      scanlator: map['scanlator']?.toString(),
+      dateUpload: (map['dateUpload'] as num?)?.toInt() ?? 0,
+      summary: map['summary']?.toString(),
+      previewUrl: map['previewUrl']?.toString(),
+    );
+  }
+}
+
+/// A hoster grouping videos from the same provider (lib 16+ sources).
+class RuntimeHoster {
+  const RuntimeHoster({
+    required this.key,
+    required this.hosterUrl,
+    required this.hosterName,
+    this.lazy = false,
+    this.hasVideos = false,
+    this.status = 'IDLE',
+  });
+
+  final String key;
+  final String hosterUrl;
+  final String hosterName;
+  final bool lazy;
+  final bool hasVideos;
+  final String status;
+
+  factory RuntimeHoster.fromMap(Map<String, Object?> map) {
+    return RuntimeHoster(
+      key: (map['key'] ?? '').toString(),
+      hosterUrl: (map['hosterUrl'] ?? '').toString(),
+      hosterName: (map['hosterName'] ?? 'Unknown').toString(),
+      lazy: map['lazy'] == true,
+      hasVideos: map['hasVideos'] == true,
+      status: (map['status'] ?? 'IDLE').toString(),
+    );
+  }
+}
+
+/// A playable video stream resolved from a hoster (or directly for lib 14).
+class RuntimeVideo {
+  const RuntimeVideo({
+    required this.key,
+    required this.url,
+    required this.title,
+    this.resolution,
+    this.bitrate,
+    this.preferred = false,
+    this.headers = const {},
+    this.subtitleTracks = const [],
+    this.audioTracks = const [],
+    this.timestamps = const [],
+    this.initialized = false,
+  });
+
+  final String key;
+  final String url;
+  final String title;
+  final int? resolution;
+  final int? bitrate;
+  final bool preferred;
+
+  /// Headers required to play [url] (Referer, User-Agent, cookies...).
+  final Map<String, Object?> headers;
+  final List<Map<String, Object?>> subtitleTracks;
+  final List<Map<String, Object?>> audioTracks;
+  final List<Map<String, Object?>> timestamps;
+  final bool initialized;
+
+  factory RuntimeVideo.fromMap(Map<String, Object?> map) {
+    Map<String, Object?> headersOf(Object? raw) {
+      if (raw is! Map) return const {};
+      return {
+        for (final e in raw.entries)
+          e.key.toString(): e.value is List
+              ? (e.value as List).join(', ')
+              : e.value,
+      };
+    }
+
+    List<Map<String, Object?>> tracksOf(Object? raw) {
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((t) => Map<String, Object?>.from(t))
+          .toList();
+    }
+
+    return RuntimeVideo(
+      key: (map['key'] ?? '').toString(),
+      url: (map['url'] ?? '').toString(),
+      title: (map['title'] ?? '').toString(),
+      resolution: (map['resolution'] as num?)?.toInt(),
+      bitrate: (map['bitrate'] as num?)?.toInt(),
+      preferred: map['preferred'] == true,
+      headers: headersOf(map['headers']),
+      subtitleTracks: tracksOf(map['subtitleTracks']),
+      audioTracks: tracksOf(map['audioTracks']),
+      timestamps: tracksOf(map['timestamps']),
+      initialized: map['initialized'] == true,
+    );
+  }
+}

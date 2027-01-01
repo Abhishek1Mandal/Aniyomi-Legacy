@@ -209,6 +209,166 @@ class LegacyExtensionBridge {
   Future<void> clearRuntimeCaches() =>
       _channel.invokeMethod<void>('clearRuntimeCaches');
 
+  // ------------------------------------------------------------------
+  // Anime extension runtime (Aniyomi `animesource` ABI)
+  // ------------------------------------------------------------------
+
+  /// Loads every installed, loadable anime extension and returns all of
+  /// their registered sources.
+  Future<List<Map<String, Object?>>> animeSources() async {
+    final rows = await _channel.invokeListMethod<Object?>('animeSources');
+    return (rows ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, Object?>.from(row))
+        .toList();
+  }
+
+  /// Loads a single anime extension package and returns its sources.
+  Future<List<Map<String, Object?>>> loadAnimeSources(
+    String packageName,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'loadAnimeSources',
+      {'packageName': packageName},
+    );
+    final rows = result?['sources'];
+    if (rows is! List) return const [];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, Object?>.from(row))
+        .toList();
+  }
+
+  /// Popular anime for [sourceId] at [page] (1-based).
+  /// Returns `{animes: [...], hasNextPage: bool}`.
+  Future<Map<String, Object?>> popularAnime(int sourceId, int page) =>
+      _animePage('popularAnime', sourceId, page);
+
+  /// Latest updates for [sourceId] at [page].
+  Future<Map<String, Object?>> latestAnime(int sourceId, int page) =>
+      _animePage('latestAnime', sourceId, page);
+
+  /// Search/browse [sourceId]. [filterKey] + [selections] apply the filter
+  /// state previously returned by [animeSourceFilters].
+  Future<Map<String, Object?>> searchAnime(
+    int sourceId,
+    int page,
+    String query, {
+    String? filterKey,
+    List<Map<String, Object?>>? selections,
+  }) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'searchAnime',
+      {
+        'sourceId': sourceId,
+        'page': page,
+        'query': query,
+        'filterKey': filterKey,
+        'selections': selections,
+      }..removeWhere((_, v) => v == null),
+    );
+    return result ?? const {};
+  }
+
+  /// Returns `{key, filters}` for [sourceId].
+  Future<Map<String, Object?>> animeSourceFilters(int sourceId) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeSourceFilters',
+      {'sourceId': sourceId},
+    );
+    return result ?? const {};
+  }
+
+  /// Anime details + episode list. Returns the anime map plus
+  /// `episodes: [...]` (each with a `key`).
+  Future<Map<String, Object?>> animeDetails(
+    int sourceId,
+    String animeKey,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeDetails',
+      {'sourceId': sourceId, 'animeKey': animeKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Episode list only (refresh without details).
+  Future<Map<String, Object?>> animeEpisodeList(
+    int sourceId,
+    String animeKey,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeEpisodeList',
+      {'sourceId': sourceId, 'animeKey': animeKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Hosters for an episode. Returns `{hosters: [...]}` (each with a `key`).
+  Future<Map<String, Object?>> animeHosterList(
+    int sourceId,
+    String episodeKey,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeHosterList',
+      {'sourceId': sourceId, 'episodeKey': episodeKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Resolved videos for a hoster. Returns `{videos: [...]}`.
+  Future<Map<String, Object?>> animeVideoList(
+    int sourceId,
+    String hosterKey,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeVideoList',
+      {'sourceId': sourceId, 'hosterKey': hosterKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Direct videos for lib-14 sources that have no hoster step.
+  Future<Map<String, Object?>> animeEpisodeVideos(
+    int sourceId,
+    String episodeKey,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeEpisodeVideos',
+      {'sourceId': sourceId, 'episodeKey': episodeKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Downloads an anime thumbnail through the extension's HTTP stack.
+  /// Returns `{bytes: Uint8List, contentType: String}`.
+  Future<Map<String, Object?>> animeThumbnail(
+    int sourceId,
+    String animeKey,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      'animeThumbnail',
+      {'sourceId': sourceId, 'animeKey': animeKey},
+    );
+    return result ?? const {};
+  }
+
+  /// Drops all cached anime objects.
+  Future<void> clearAnimeRuntimeCaches() =>
+      _channel.invokeMethod<void>('clearAnimeRuntimeCaches');
+
+  Future<Map<String, Object?>> _animePage(
+    String method,
+    int sourceId,
+    int page,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, Object?>(
+      method,
+      {'sourceId': sourceId, 'page': page},
+    );
+    return result ?? const {};
+  }
+
   Future<Map<String, Object?>> _mangaPage(
     String method,
     int sourceId,

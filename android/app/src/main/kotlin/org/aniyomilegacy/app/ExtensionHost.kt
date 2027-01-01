@@ -52,6 +52,7 @@ class ExtensionHost(private val activity: FlutterActivity) {
 
     init {
         ExtensionRuntime.init(activity.application)
+        AnimeRuntime.init(activity.application)
     }
 
     fun configure(flutterEngine: FlutterEngine) {
@@ -109,6 +110,24 @@ class ExtensionHost(private val activity: FlutterActivity) {
                     ExtensionRuntime.clearCaches()
                     result.success(mapOf("cleared" to true))
                 }
+                "animeSources" -> respondRuntime(result) {
+                    AnimeRuntime.allSources().map { it.toBridgeMap() }
+                }
+                "loadAnimeSources" -> loadAnimeSources(call, result)
+                "popularAnime" -> animeList(call, result) { id, page -> AnimeRuntime.popularAnime(id, page) }
+                "latestAnime" -> animeList(call, result) { id, page -> AnimeRuntime.latestAnime(id, page) }
+                "searchAnime" -> searchAnime(call, result)
+                "animeSourceFilters" -> sourceOp(call, result) { id -> AnimeRuntime.filters(id) }
+                "animeDetails" -> animeDetails(call, result)
+                "animeEpisodeList" -> animeEpisodeList(call, result)
+                "animeHosterList" -> animeHosterList(call, result)
+                "animeVideoList" -> animeVideoList(call, result)
+                "animeEpisodeVideos" -> animeEpisodeVideos(call, result)
+                "animeThumbnail" -> animeThumbnail(call, result)
+                "clearAnimeRuntimeCaches" -> {
+                    AnimeRuntime.clearCaches()
+                    result.success(mapOf("cleared" to true))
+                }
                 else -> result.notImplemented()
             }
         } catch (error: Exception) {
@@ -127,7 +146,8 @@ class ExtensionHost(private val activity: FlutterActivity) {
             -1
         }
         return "Mihon-compatible Kotlin extension runtime active " +
-            "(extension-lib 1.4/1.6, delegate-last class loading, Injekt DI). " +
+            "(manga extension-lib 1.4/1.6, anime extensions-lib 14/16/17, " +
+            "delegate-last class loading, Injekt DI). " +
             "Detected $installed extension package(s) on device."
     }
 
@@ -251,6 +271,113 @@ class ExtensionHost(private val activity: FlutterActivity) {
     }
 
     // ------------------------------------------------------------------
+    // Anime runtime calls
+    // ------------------------------------------------------------------
+
+    private fun loadAnimeSources(call: MethodCall, result: MethodChannel.Result) {
+        val packageName = call.argument<String>("packageName")
+        if (packageName.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "packageName is required", null)
+            return
+        }
+        respondRuntime(result) {
+            val loaded = AnimeRuntime.loadExtension(packageName)
+                ?: throw IllegalStateException("Anime extension $packageName failed to load")
+            mapOf("sources" to loaded.sources.map { it.toBridgeMap(loaded) })
+        }
+    }
+
+    private fun animeList(
+        call: MethodCall,
+        result: MethodChannel.Result,
+        block: suspend (Long, Int) -> Map<String, Any?>,
+    ) {
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null) {
+            result.error("INVALID_ARGS", "sourceId is required", null)
+            return
+        }
+        val page = (call.argument<Number>("page") ?: 1).toInt().coerceAtLeast(1)
+        respondRuntime(result) { block(sourceId, page) }
+    }
+
+    private fun searchAnime(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null) {
+            result.error("INVALID_ARGS", "sourceId is required", null)
+            return
+        }
+        val page = (call.argument<Number>("page") ?: 1).toInt().coerceAtLeast(1)
+        val query = call.argument<String>("query") ?: ""
+        val filterKey = call.argument<String>("filterKey")
+        @Suppress("UNCHECKED_CAST")
+        val selections = call.argument<List<Map<String, Any?>>>("selections")
+        respondRuntime(result) {
+            AnimeRuntime.searchAnime(sourceId, page, query, filterKey, selections)
+        }
+    }
+
+    private fun animeDetails(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        val animeKey = call.argument<String>("animeKey")
+        if (sourceId == null || animeKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and animeKey are required", null)
+            return
+        }
+        respondRuntime(result) { AnimeRuntime.animeDetails(sourceId, animeKey) }
+    }
+
+    private fun animeEpisodeList(call: MethodCall, result: MethodChannel.Result) {
+        val sourceId = sourceIdOf(call)
+        val animeKey = call.argument<String>("animeKey")
+        if (sourceId == null || animeKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and animeKey are required", null)
+            return
+        }
+        respondRuntime(result) { AnimeRuntime.episodeList(sourceId, animeKey) }
+    }
+
+    private fun animeHosterList(call: MethodCall, result: MethodChannel.Result) {
+        val episodeKey = call.argument<String>("episodeKey")
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null || episodeKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and episodeKey are required", null)
+            return
+        }
+        respondRuntime(result) { AnimeRuntime.hosterList(sourceId, episodeKey) }
+    }
+
+    private fun animeVideoList(call: MethodCall, result: MethodChannel.Result) {
+        val hosterKey = call.argument<String>("hosterKey")
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null || hosterKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and hosterKey are required", null)
+            return
+        }
+        respondRuntime(result) { AnimeRuntime.videoList(sourceId, hosterKey) }
+    }
+
+    private fun animeEpisodeVideos(call: MethodCall, result: MethodChannel.Result) {
+        val episodeKey = call.argument<String>("episodeKey")
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null || episodeKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and episodeKey are required", null)
+            return
+        }
+        respondRuntime(result) { AnimeRuntime.episodeVideos(sourceId, episodeKey) }
+    }
+
+    private fun animeThumbnail(call: MethodCall, result: MethodChannel.Result) {
+        val animeKey = call.argument<String>("animeKey")
+        val sourceId = sourceIdOf(call)
+        if (sourceId == null || animeKey.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "sourceId and animeKey are required", null)
+            return
+        }
+        respondRuntime(result) { AnimeRuntime.animeThumbnail(sourceId, animeKey) }
+    }
+
+    // ------------------------------------------------------------------
     // Source serialization
     // ------------------------------------------------------------------
 
@@ -275,7 +402,33 @@ class ExtensionHost(private val activity: FlutterActivity) {
     private fun ExtensionRuntime.LoadedSource.toBridgeMap(): Map<String, Any?> =
         source.toBridgeMap(extension)
 
-    private fun installedExtensions(): List<Map<String, Any?>> {
+    // ------------------------------------------------------------------
+    // Anime source serialization
+    // ------------------------------------------------------------------
+
+    private fun eu.kanade.tachiyomi.animesource.AnimeSource.toBridgeMap(
+        extension: AnimeRuntime.LoadedAnimeExtension? = null,
+    ): Map<String, Any?> {
+        return mapOf(
+            "id" to id,
+            "name" to name,
+            "lang" to lang,
+            "language" to lang,
+            "supportsLatest" to supportsLatest,
+            "isConfigurable" to (this is eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource),
+            "packageName" to extension?.packageName,
+            "versionName" to extension?.versionName,
+            "versionCode" to extension?.versionCode,
+            "libVersion" to extension?.libVersion,
+            "nsfw" to (extension?.nsfw ?: false),
+            "torrent" to (extension?.torrent ?: false),
+        )
+    }
+
+    private fun AnimeRuntime.LoadedAnimeSource.toBridgeMap(): Map<String, Any?> =
+        source.toBridgeMap(extension)
+
+    fun installedExtensions(): List<Map<String, Any?>> {
         val pm = activity.packageManager
         // GET_META_DATA is required for applicationInfo.metaData to be filled.
         @Suppress("DEPRECATION")
@@ -293,12 +446,21 @@ class ExtensionHost(private val activity: FlutterActivity) {
         for (info in packages) {
             val appInfo = info.applicationInfo ?: continue
             val meta = appInfo.metaData ?: continue
+            // Manga (tachiyomi/mihon) and anime (aniyomi) extensions use
+            // different marker keys: `tachiyomi.extension.*`/`tachiyomix.*`
+            // vs `tachiyomi.animeextension.*`/`aniyomix.*`.
             val markerKeys = meta.keySet().filter {
-                it.contains("tachiyomi.extension") || it.contains("aniyomi.extension")
+                it.contains("tachiyomi.extension") ||
+                    it.contains("tachiyomi.animeextension") ||
+                    it.contains("aniyomi.extension") ||
+                    it.startsWith("tachiyomix.") ||
+                    it.startsWith("aniyomix.")
             }
             // Some extensions only declare a uses-feature; accept those too.
             val hasFeature = info.reqFeatures?.any {
-                it.name == "tachiyomi.extension" || it.name == "aniyomi.extension"
+                it.name == "tachiyomi.extension" ||
+                    it.name == "tachiyomi.animeextension" ||
+                    it.name == "aniyomi.extension"
             } == true
             if (markerKeys.isEmpty() && !hasFeature) continue
 
@@ -314,12 +476,19 @@ class ExtensionHost(private val activity: FlutterActivity) {
                         0
                     },
                     "extensionClass" to (meta.getString("tachiyomi.extension.class")
+                        ?: meta.getString("tachiyomi.animeextension.class")
                         ?: meta.getString("aniyomi.extension.class")),
                     "extensionLibVersion" to (meta.getString("tachiyomi.extension.lib.version")
                         ?: meta.getString("tachiyomi.extension.core.version")
-                        ?: meta.getString("aniyomi.extension.lib.version")),
+                        ?: meta.getString("aniyomi.extension.lib.version")
+                        ?: meta.get("aniyomix.extensionLib")?.toString()),
                     "nsfw" to (meta.getBooleanCompat("tachiyomi.extension.nsfw")
-                        || meta.getBooleanCompat("aniyomi.extension.nsfw")),
+                        || meta.getBooleanCompat("tachiyomi.animeextension.nsfw")
+                        || meta.getBooleanCompat("aniyomi.extension.nsfw")
+                        || ((meta.get("aniyomix.contentWarning") as? Number)
+                            ?.toInt() ?: 0) >= 2),
+                    "torrent" to (meta.getBooleanCompat("tachiyomi.animeextension.torrent")
+                        || meta.getBooleanCompat("aniyomix.torrent")),
                     "signingFingerprint" to signingFingerprintOf(info),
                     "apkPath" to appInfo.sourceDir,
                     "iconPng" to iconPng(appInfo),

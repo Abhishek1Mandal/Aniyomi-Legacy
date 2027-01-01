@@ -8,6 +8,7 @@ import 'models/extension_models.dart';
 import 'providers/extension_providers.dart';
 import 'ui/extension_details_screen.dart';
 import 'ui/extension_diagnostics_screen.dart';
+import 'ui/anime_source_browser_screen.dart';
 import 'ui/source_browser_screen.dart';
 
 /// Browse mirrors Mihon's Browse structure. Extension tabs display the real
@@ -87,24 +88,17 @@ class _SourceTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    // The native runtime currently executes Mihon/Tachiyomi manga
-    // extensions only; anime sources use a different extension ecosystem.
-    if (kindKey != 'manga') {
-      return _EmptyBrowseState(
-        icon: Icons.travel_explore_outlined,
-        title: 'No $kind sources available',
-        message:
-            'The bundled extension runtime executes Mihon/Tachiyomi manga '
-            'extensions. Anime extension packages are not supported yet.',
-      );
-    }
-
-    final sources = ref.watch(runtimeSourcesProvider);
+    final isAnime = kindKey == 'anime';
+    final sources = isAnime
+        ? ref.watch(runtimeAnimeSourcesProvider)
+        : ref.watch(runtimeSourcesProvider);
     final installed = ref.watch(installedExtensionsProvider);
+    final kindLabel = isAnime ? 'anime' : 'manga';
 
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(runtimeSourcesProvider);
+        ref.invalidate(runtimeAnimeSourcesProvider);
         ref.invalidate(installedExtensionsProvider);
       },
       child: ListView(
@@ -141,19 +135,19 @@ class _SourceTab extends ConsumerWidget {
                     padding: EdgeInsets.all(48),
                     child: Center(child: CircularProgressIndicator()),
                   ),
-                  error: (_, __) => const _EmptyBrowseState(
+                  error: (_, __) => _EmptyBrowseState(
                     icon: Icons.extension_off_outlined,
-                    title: 'No manga extensions installed',
+                    title: 'No $kindLabel extensions installed',
                     message:
-                        'Install a manga extension from the Manga Extensions tab. Its sources will be listed here and can be browsed immediately.',
+                        'Install an extension from the $kind Extensions tab. Its sources will be listed here and can be browsed immediately.',
                   ),
                   data: (packages) => _EmptyBrowseState(
                     icon: Icons.extension_off_outlined,
                     title: packages.isEmpty
-                        ? 'No manga extensions installed'
+                        ? 'No $kindLabel extensions installed'
                         : 'No sources could be loaded',
                     message: packages.isEmpty
-                        ? 'Install a manga extension from the Manga Extensions tab. Its sources will be listed here and can be browsed immediately.'
+                        ? 'Install an extension from the $kind Extensions tab. Its sources will be listed here and can be browsed immediately.'
                         : '${packages.length} extension package(s) detected, but none produced a loadable source. Check the extension diagnostics screen for details.',
                   ),
                 );
@@ -183,7 +177,9 @@ class _SourceTab extends ConsumerWidget {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => SourceBrowserScreen(source: source),
+                          builder: (_) => isAnime
+                              ? AnimeSourceBrowserScreen(source: source)
+                              : SourceBrowserScreen(source: source),
                         ),
                       ),
                     ),

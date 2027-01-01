@@ -606,7 +606,7 @@ object ExtensionRuntime {
     // Class loader (ported from mihon.data.dalvik.DelegateLastClassLoaderCompat)
     // ------------------------------------------------------------------
 
-    private fun createDelegateLastClassLoader(dexPath: String, parent: ClassLoader): ClassLoader {
+    internal fun createDelegateLastClassLoader(dexPath: String, parent: ClassLoader): ClassLoader {
         // Android 17 (CinnamonBun) ships dalvik.system.DelegateLastClassLoader;
         // use it when present so ART can map app images for our loader chain.
         return try {
@@ -627,7 +627,7 @@ object ExtensionRuntime {
      * path, then the parent. Falls back for devices without the platform
      * class (everything below Android 17).
      */
-    private class DelegateLastPathClassLoader(
+    internal class DelegateLastPathClassLoader(
         dexPath: String,
         librarySearchPath: String?,
         parent: ClassLoader,

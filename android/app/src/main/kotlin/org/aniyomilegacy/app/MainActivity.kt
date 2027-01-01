@@ -6,7 +6,9 @@ import android.util.Log
 import androidx.lifecycle.lifecycleScope
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Android host activity. Extension repository/catalogue/install work and
@@ -48,7 +50,9 @@ class MainActivity : FlutterActivity() {
         if (intent?.action != ACTION_DEBUG_RUNTIME) return
         lifecycleScope.launch {
             try {
-                runDebugTest()
+                // Extension code performs blocking HTTP through RxJava
+                // Observables; keep the probe off the main thread.
+                withContext(Dispatchers.IO) { runDebugTest() }
             } catch (t: Throwable) {
                 Log.e(TAG, "debug test failed", t)
             }
@@ -58,6 +62,21 @@ class MainActivity : FlutterActivity() {
     private suspend fun runDebugTest() {
         Log.i(TAG, "=== ExtDebug START ===")
         ExtensionRuntime.init(applicationContext)
+        val host = ExtensionHostRegistry.host
+        if (host != null) {
+            val installed = host.installedExtensions()
+            Log.i(TAG, "installedExtensions -> ${installed.size} packages")
+            for (e in installed.filter {
+                (it["packageName"] as? String)?.contains("anime") == true ||
+                    (it["packageName"] as? String)?.contains("extension") == true
+            }.take(30)) {
+                Log.i(
+                    TAG,
+                    "  pkg=${e["packageName"]} label='${e["label"]}' " +
+                        "class='${e["extensionClass"]}' lib='${e["extensionLibVersion"]}'",
+                )
+            }
+        }
         val all = ExtensionRuntime.allSources()
         Log.i(TAG, "allSources -> ${all.size} sources")
         for (ls in all) {
@@ -82,7 +101,105 @@ class MainActivity : FlutterActivity() {
             }
             probeSource(ls)
         }
+
+        // Anime runtime probe (Aniyomi animesource ABI).
+        try {
+            AnimeRuntime.init(applicationContext)
+            val animeAll = AnimeRuntime.allSources()
+            Log.i(TAG, "anime allSources -> ${animeAll.size} sources")
+            for (las in animeAll.take(40)) {
+                val s = las.source
+                Log.i(
+                    TAG,
+                    "  anime src id=${s.id} name='${s.name}' lang='${s.lang}' " +
+                        "pkg=${las.extension.packageName} lib=${las.extension.libVersion} " +
+                        "supportsLatest=${s.supportsLatest} torrent=${las.extension.torrent} " +
+                        "class=${s.javaClass.name}",
+                )
+            }
+            val animeTarget = animeAll.firstOrNull {
+                it.extension.packageName.contains("animeonsen")
+            } ?: animeAll.firstOrNull()
+            if (animeTarget != null) {
+                probeAnimeSource(animeTarget)
+            } else {
+                Log.w(TAG, "no anime sources loaded")
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "anime probe failed", t)
+        }
         Log.i(TAG, "=== ExtDebug DONE ===")
+    }
+
+    private suspend fun probeAnimeSource(las: AnimeRuntime.LoadedAnimeSource) {
+        val source = las.source
+        val sid = source.id
+        val label = "anime:${las.extension.packageName}#${source.name}"
+        try {
+            val popular = AnimeRuntime.popularAnime(sid, 1)
+            val animes = popular["animes"] as? List<*>
+            Log.i(TAG, "[$label] popular -> ${animes?.size ?: 0} animes hasNext=${popular["hasNextPage"]}")
+            val first = animes?.firstOrNull() as? Map<*, *>
+            if (first == null) {
+                Log.w(TAG, "[$label] popular returned no animes")
+                return
+            }
+            Log.i(TAG, "[$label] first anime title='${first["title"]}' url='${first["url"]}'")
+
+            val animeKey = first["key"] as? String
+            if (animeKey != null) {
+                val details = AnimeRuntime.animeDetails(sid, animeKey)
+                val episodes = details["episodes"] as? List<*>
+                Log.i(
+                    TAG,
+                    "[$label] details title='${details["title"]}' desc='${(details["description"] as? String)?.take(80)}' episodes=${episodes?.size ?: 0}",
+                )
+                val episodeKey = (episodes?.firstOrNull() as? Map<*, *>)?.get("key") as? String
+                if (episodeKey != null) {
+                    val hosters = AnimeRuntime.hosterList(sid, episodeKey)
+                    val hosterList = hosters["hosters"] as? List<*>
+                    Log.i(TAG, "[$label] hosters -> ${hosterList?.size ?: 0}")
+                    val hosterKey = (hosterList?.firstOrNull() as? Map<*, *>)?.get("key") as? String
+                    if (hosterKey != null) {
+                        val videos = AnimeRuntime.videoList(sid, hosterKey)
+                        val videoList = videos["videos"] as? List<*>
+                        Log.i(TAG, "[$label] videos -> ${videoList?.size ?: 0}")
+                        val v0 = videoList?.firstOrNull() as? Map<*, *>
+                        Log.i(
+                            TAG,
+                            "[$label] first video url='${(v0?.get("url") as? String)?.take(120)}' " +
+                                "res=${v0?.get("resolution")} title='${v0?.get("title")}'",
+                        )
+                    }
+                }
+                val thumb = try {
+                    AnimeRuntime.animeThumbnail(sid, animeKey)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "[$label] thumbnail failed: ${t.message}")
+                    null
+                }
+                val tbytes = thumb?.get("bytes") as? ByteArray
+                if (tbytes != null) {
+                    Log.i(TAG, "[$label] thumbnail -> ${tbytes.size} bytes type='${thumb["contentType"]}'")
+                }
+            }
+
+            val query = (first["title"] as? String)?.split(" ")?.firstOrNull() ?: "a"
+            val search = AnimeRuntime.searchAnime(sid, 1, query, null, null)
+            val sa = search["animes"] as? List<*>
+            Log.i(TAG, "[$label] search('$query') -> ${sa?.size ?: 0} animes")
+
+            if (source.supportsLatest) {
+                val latest = AnimeRuntime.latestAnime(sid, 1)
+                val la = latest["animes"] as? List<*>
+                Log.i(TAG, "[$label] latest -> ${la?.size ?: 0} animes")
+            }
+
+            val f = AnimeRuntime.filters(sid)
+            Log.i(TAG, "[$label] filters -> key='${f["key"]}' count=${(f["filters"] as? List<*>)?.size ?: 0}")
+        } catch (t: Throwable) {
+            Log.e(TAG, "[$label] probe FAILED", t)
+        }
     }
 
     private suspend fun probeSource(ls: ExtensionRuntime.LoadedSource) {

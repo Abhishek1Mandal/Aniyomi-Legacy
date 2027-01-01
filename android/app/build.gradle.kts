@@ -98,4 +98,7 @@ dependencies {
 
     // Structured logging used by the ported network stack.
     implementation("com.squareup.logcat:logcat:0.4")
+
+    // Local HTTP server used by animesource HttpServer (lib 17 hoster proxying).
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
 }

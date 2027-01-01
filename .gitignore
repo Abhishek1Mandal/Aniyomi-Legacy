@@ -19,3 +19,8 @@ android/app/*.keystore
 
 # Private application configuration
 .config
+.tmp_mihon/
+.tmp_aniyomi/
+tmp_ao/
+ui_dump.xml
+aniyomi_tree.json
