@@ -226,8 +226,8 @@ class ExtensionCatalogueService {
     return uri
         .replace(
             path: segments.isEmpty ? '/' : '/${segments.join('/')}',
-            query: '',
-            fragment: '')
+            query: null,
+            fragment: null)
         .toString()
         .replaceFirst(RegExp(r'/$'), '');
   }

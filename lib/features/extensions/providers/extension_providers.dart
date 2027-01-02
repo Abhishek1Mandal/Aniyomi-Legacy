@@ -361,7 +361,8 @@ class ExtensionInstaller {
         '${e.message} (${e.response?.statusCode})',
       );
       throw ExtensionInstallException(
-        'Download failed: ${e.message ?? 'network error'}',
+        'Download failed (${e.response?.statusCode ?? 'network error'}): '
+        '${e.message ?? 'network error'}\nURL: ${extension.apkUrl}',
       );
     }
 
