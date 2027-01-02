@@ -16,7 +16,7 @@ import 'ui/source_browser_screen.dart';
 /// Browse mirrors Mihon's Browse structure. Extension tabs display the real
 /// catalogue fetched from configured repositories; source tabs list the
 /// sources exposed by installed extension packages.
-class BrowseScreen extends ConsumerWidget {
+class BrowseScreen extends ConsumerStatefulWidget {
   const BrowseScreen({super.key});
 
   static const _tabs = <String>[
@@ -29,7 +29,40 @@ class BrowseScreen extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BrowseScreen> createState() => _BrowseScreenState();
+}
+
+class _BrowseScreenState extends ConsumerState<BrowseScreen>
+    with SingleTickerProviderStateMixin {
+  static const _tabs = BrowseScreen._tabs;
+
+  late final TabController _tabController;
+  final _animeControls = _ExtensionControls();
+  final _mangaControls = _ExtensionControls();
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: _tabs.length, vsync: this)
+      ..addListener(() {
+        final index = _tabController.index;
+        if (index != _currentIndex) {
+          setState(() => _currentIndex = index);
+        }
+      });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _animeControls.dispose();
+    _mangaControls.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Refresh installed-package state whenever the native side reports an
     // install/uninstall/package-change event.
     ref.listen(extensionEventsProvider, (previous, next) {
@@ -38,41 +71,45 @@ class BrowseScreen extends ConsumerWidget {
       }
     });
 
-    return DefaultTabController(
-      length: _tabs.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Browse'),
-          actions: [
-            IconButton(
-              tooltip: 'Extension diagnostics',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ExtensionDiagnosticsScreen(),
-                ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Browse'),
+        actions: [
+          IconButton(
+            tooltip: 'Extension diagnostics',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const ExtensionDiagnosticsScreen(),
               ),
-              icon: const Icon(Icons.monitor_heart_outlined),
             ),
-            IconButton(
-              tooltip: 'Manage repositories',
-              onPressed: () => context.push('/settings/browse'),
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ],
-          bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [for (final title in _tabs) Tab(text: title)],
+            icon: const Icon(Icons.monitor_heart_outlined),
           ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [for (final title in _tabs) Tab(text: title)],
         ),
-        body: const TabBarView(children: [
-          _SourceTab(kind: 'Anime', kindKey: 'anime'),
-          _SourceTab(kind: 'Manga', kindKey: 'manga'),
-          _ExtensionTab(kind: 'Anime', kindKey: 'anime'),
-          _ExtensionTab(kind: 'Manga', kindKey: 'manga'),
-          _MigrationTab(kind: 'Anime'),
-          _MigrationTab(kind: 'Manga'),
-        ]),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          const _SourceTab(kind: 'Anime', kindKey: 'anime'),
+          const _SourceTab(kind: 'Manga', kindKey: 'manga'),
+          _ExtensionTab(
+            kind: 'Anime',
+            kindKey: 'anime',
+            controls: _animeControls,
+          ),
+          _ExtensionTab(
+            kind: 'Manga',
+            kindKey: 'manga',
+            controls: _mangaControls,
+          ),
+          const _MigrationTab(kind: 'Anime'),
+          const _MigrationTab(kind: 'Manga'),
+        ],
       ),
     );
   }
@@ -190,20 +227,164 @@ enum _SortMode { name, language }
 
 enum _StatusFilter { all, installed, notInstalled }
 
+/// Shared search/filter state for an extensions tab. Owned by the Browse
+/// screen so the AppBar actions can drive it while the tab body renders the
+/// expanded search field.
+class _ExtensionControls extends ChangeNotifier {
+  final searchController = TextEditingController();
+  String query = '';
+  String? languageFilter;
+  _SortMode sort = _SortMode.name;
+  _StatusFilter statusFilter = _StatusFilter.all;
+
+  bool get filtersActive =>
+      statusFilter != _StatusFilter.all ||
+      languageFilter != null ||
+      sort != _SortMode.name;
+
+  void update(VoidCallback fn) {
+    fn();
+    notifyListeners();
+  }
+
+  void setQuery(String value) =>
+      update(() => query = value.trim().toLowerCase());
+
+  void clearQuery() => update(() {
+        searchController.clear();
+        query = '';
+      });
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+}
+
+String _statusFilterLabel(_StatusFilter status) => switch (status) {
+      _StatusFilter.all => 'All',
+      _StatusFilter.installed => 'Installed',
+      _StatusFilter.notInstalled => 'Not installed',
+    };
+
+String _sortModeLabel(_SortMode sort) => switch (sort) {
+      _SortMode.name => 'Name',
+      _SortMode.language => 'Language',
+    };
+
+Widget _filterSheetSection(BuildContext context, String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              letterSpacing: 1,
+            ),
+      ),
+    );
+
+Future<void> _showExtensionFilterSheet(
+  BuildContext context,
+  _ExtensionControls controls,
+  List<ExtensionStatus> all,
+) async {
+  final languages = <String>{
+    for (final s in all) ...s.catalogue.languages,
+  }.toList()
+    ..sort();
+
+  var status = controls.statusFilter;
+  var sort = controls.sort;
+  String? language = controls.languageFilter;
+
+  final applied = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            _filterSheetSection(ctx, 'Status'),
+            for (final f in _StatusFilter.values)
+              ListTile(
+                title: Text(_statusFilterLabel(f)),
+                trailing: status == f ? const Icon(Icons.check) : null,
+                onTap: () => setSheet(() => status = f),
+              ),
+            _filterSheetSection(ctx, 'Sort by'),
+            for (final s in _SortMode.values)
+              ListTile(
+                title: Text(_sortModeLabel(s)),
+                trailing: sort == s ? const Icon(Icons.check) : null,
+                onTap: () => setSheet(() => sort = s),
+              ),
+            _filterSheetSection(ctx, 'Language'),
+            ListTile(
+              title: const Text('All languages'),
+              trailing: language == null ? const Icon(Icons.check) : null,
+              onTap: () => setSheet(() => language = null),
+            ),
+            for (final lang in languages)
+              ListTile(
+                title: Text(lang),
+                trailing: language == lang ? const Icon(Icons.check) : null,
+                onTap: () => setSheet(() => language = lang),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Apply'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  if (applied == true) {
+    controls.update(() {
+      controls.statusFilter = status;
+      controls.sort = sort;
+      controls.languageFilter = language;
+    });
+  }
+}
+
 class _ExtensionTab extends ConsumerStatefulWidget {
-  const _ExtensionTab({required this.kind, required this.kindKey});
+  const _ExtensionTab({
+    required this.kind,
+    required this.kindKey,
+    required this.controls,
+  });
   final String kind;
   final String kindKey;
+  final _ExtensionControls controls;
 
   @override
   ConsumerState<_ExtensionTab> createState() => _ExtensionTabState();
 }
 
 class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
-  String _query = '';
-  String? _languageFilter;
-  _SortMode _sort = _SortMode.name;
-  _StatusFilter _statusFilter = _StatusFilter.all;
+  @override
+  void initState() {
+    super.initState();
+    widget.controls.addListener(_onControlsChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controls.removeListener(_onControlsChanged);
+    super.dispose();
+  }
+
+  void _onControlsChanged() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> _refresh() async {
     ref.invalidate(extensionCatalogueProvider(widget.kindKey));
@@ -212,16 +393,20 @@ class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
   }
 
   List<ExtensionStatus> _applyFilters(List<ExtensionStatus> all) {
-    final query = _query.toLowerCase();
+    final controls = widget.controls;
+    final query = controls.query.toLowerCase();
     final filtered = all.where((status) {
       final ext = status.catalogue;
-      if (_statusFilter == _StatusFilter.installed && !status.isInstalled) {
+      if (controls.statusFilter == _StatusFilter.installed &&
+          !status.isInstalled) {
         return false;
       }
-      if (_statusFilter == _StatusFilter.notInstalled && status.isInstalled) {
+      if (controls.statusFilter == _StatusFilter.notInstalled &&
+          status.isInstalled) {
         return false;
       }
-      if (_languageFilter != null && !ext.languages.contains(_languageFilter)) {
+      if (controls.languageFilter != null &&
+          !ext.languages.contains(controls.languageFilter)) {
         return false;
       }
       if (query.isEmpty) return true;
@@ -234,7 +419,7 @@ class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
     }).toList();
 
     filtered.sort((a, b) {
-      if (_sort == _SortMode.language) {
+      if (controls.sort == _SortMode.language) {
         final langA = a.catalogue.languages.first;
         final langB = b.catalogue.languages.first;
         final byLang = langA.compareTo(langB);
@@ -305,22 +490,47 @@ class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
   Widget build(BuildContext context) {
     final asyncStatus = ref.watch(extensionStatusProvider(widget.kindKey));
     final repos = ref.watch(extensionRepositoriesProvider(widget.kindKey));
+    final controls = widget.controls;
 
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: TextField(
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'Search extensions',
-            border: OutlineInputBorder(),
-            isDense: true,
-          ),
-          onChanged: (value) =>
-              setState(() => _query = value.trim().toLowerCase()),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controls.searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search extensions',
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  suffixIcon: controls.searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: controls.clearQuery,
+                        ),
+                ),
+                onChanged: controls.setQuery,
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Filters',
+              onPressed: () => _showExtensionFilterSheet(
+                context,
+                controls,
+                asyncStatus.valueOrNull ?? const [],
+              ),
+              icon: Badge(
+                isLabelVisible: controls.filtersActive,
+                child: const Icon(Icons.tune),
+              ),
+            ),
+          ],
         ),
       ),
-      _filterBar(asyncStatus.valueOrNull ?? const []),
       Expanded(
         child: asyncStatus.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -365,90 +575,6 @@ class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
         ),
       ),
     ]);
-  }
-
-  Widget _filterBar(List<ExtensionStatus> all) {
-    final languages = <String>{
-      for (final s in all) ...s.catalogue.languages,
-    }.toList()
-      ..sort();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          _filterChip(
-            label: 'Status: ${_statusFilter.name}',
-            selected: _statusFilter != _StatusFilter.all,
-            onTap: () => _cycleStatus(),
-          ),
-          const SizedBox(width: 8),
-          _filterChip(
-            label: 'Language: ${_languageFilter ?? 'all'}',
-            selected: _languageFilter != null,
-            onTap: () => _pickLanguage(languages),
-          ),
-          const SizedBox(width: 8),
-          _filterChip(
-            label: 'Sort: ${_sort.name}',
-            selected: false,
-            onTap: () => setState(() {
-              _sort =
-                  _sort == _SortMode.name ? _SortMode.language : _SortMode.name;
-            }),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _filterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return ActionChip(
-      label: Text(label),
-      onPressed: onTap,
-      avatar: selected ? const Icon(Icons.check, size: 16) : null,
-      visualDensity: VisualDensity.compact,
-    );
-  }
-
-  void _cycleStatus() {
-    setState(() {
-      _statusFilter = switch (_statusFilter) {
-        _StatusFilter.all => _StatusFilter.installed,
-        _StatusFilter.installed => _StatusFilter.notInstalled,
-        _StatusFilter.notInstalled => _StatusFilter.all,
-      };
-    });
-  }
-
-  Future<void> _pickLanguage(List<String> languages) async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: const Text('All languages'),
-              onTap: () => Navigator.pop(ctx, ''),
-            ),
-            for (final lang in languages)
-              ListTile(
-                title: Text(lang),
-                onTap: () => Navigator.pop(ctx, lang),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null) return;
-    setState(() => _languageFilter = picked.isEmpty ? null : picked);
   }
 
   Widget _extensionCard(ExtensionStatus status) {
