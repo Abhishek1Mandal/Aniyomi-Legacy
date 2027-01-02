@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../settings/settings_store.dart';
-import '../settings/browse_storage_settings_screen.dart';
 
 class BrowseScreen extends ConsumerWidget {
   const BrowseScreen({super.key});
@@ -42,13 +41,6 @@ class BrowseScreen extends ConsumerWidget {
           '/browse/migrate-manga'),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Browse'), actions: [
-        IconButton(
-          tooltip: 'Browse settings and repositories',
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrowseSettingsScreen())),
-        ),
-      ]),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [

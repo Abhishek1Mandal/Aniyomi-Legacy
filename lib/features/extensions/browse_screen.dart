@@ -303,32 +303,10 @@ class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final asyncStatus = ref.watch(extensionStatusProvider(widget.kindKey));
     final repos = ref.watch(extensionRepositoriesProvider(widget.kindKey));
 
     return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              '${widget.kind} Extensions',
-              style: theme.textTheme.titleLarge,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Refresh extension list',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Manage repositories',
-            onPressed: () => context.push('/settings/browse'),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-        ]),
-      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: TextField(

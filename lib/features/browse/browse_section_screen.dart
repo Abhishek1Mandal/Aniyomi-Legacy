@@ -62,10 +62,6 @@ class _BrowseSectionScreenState extends ConsumerState<BrowseSectionScreen> {
     final values = ref.watch(settingsStoreProvider);
     final repos = _repositories(values[_repoKey]);
     return Scaffold(
-      appBar: AppBar(title: Text(_title), actions: [
-        if (_extensionsPage)
-          IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _loadExtensions),
-      ]),
       body: _sources ? _buildSources(repos) : _extensionsPage ? _buildExtensions() : _buildMigration(),
     );
   }
