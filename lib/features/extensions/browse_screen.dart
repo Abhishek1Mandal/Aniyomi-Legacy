@@ -87,7 +87,6 @@ class _SourceTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final isAnime = kindKey == 'anime';
     final sources = isAnime
         ? ref.watch(runtimeAnimeSourcesProvider)
@@ -104,20 +103,6 @@ class _SourceTab extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(children: [
-            Expanded(
-              child: Text(
-                '$kind Sources',
-                style: theme.textTheme.titleLarge,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Manage repositories',
-              onPressed: () => context.push('/settings/browse'),
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ]),
-          const SizedBox(height: 8),
           sources.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(48),
@@ -159,9 +144,6 @@ class _SourceTab extends ConsumerWidget {
                 for (final source in sorted)
                   Card(
                     child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.travel_explore_outlined),
-                      ),
                       title: Text(source.name),
                       subtitle: Text(
                         [
@@ -711,10 +693,8 @@ class _MigrationTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Migrate $kind', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 12),
       const _EmptyBrowseState(
-        icon: Icons.swap_horiz_rounded,
+        icon: null,
         title: 'No migration sources available',
         message:
             'Install and enable compatible extensions first. Their sources will be available for migration here.',
@@ -730,7 +710,7 @@ class _EmptyBrowseState extends StatelessWidget {
     required this.message,
     this.action,
   });
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String message;
   final VoidCallback? action;
@@ -743,9 +723,11 @@ class _EmptyBrowseState extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(children: [
-                Icon(icon,
-                    size: 42, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 12),
+                if (icon != null) ...[
+                  Icon(icon,
+                      size: 42, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(height: 12),
+                ],
                 Text(title,
                     style: Theme.of(context).textTheme.titleMedium,
                     textAlign: TextAlign.center),

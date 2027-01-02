@@ -16,12 +16,30 @@ class BrowseScreen extends ConsumerWidget {
     final animeRepos = _repoCount(values['browse.anime_stores']);
     final mangaRepos = _repoCount(values['browse.manga_repositories']);
     final sections = <_BrowseItem>[
-      _BrowseItem('Anime Sources', 'Explore sources provided by your anime repositories.', Icons.travel_explore_outlined, '/browse/anime-sources', animeRepos),
-      _BrowseItem('Manga Sources', 'Explore manga sources provided by your repositories.', Icons.menu_book_outlined, '/browse/manga-sources', mangaRepos),
+      _BrowseItem(
+          'Anime Sources',
+          'Explore sources provided by your anime repositories.',
+          null,
+          '/browse/anime-sources',
+          animeRepos),
+      _BrowseItem(
+          'Manga Sources',
+          'Explore manga sources provided by your repositories.',
+          null,
+          '/browse/manga-sources',
+          mangaRepos),
       const _BrowseItem('Anime Extensions', 'View and manage extensions for anime sources.', Icons.extension_outlined, '/browse/anime-extensions'),
       const _BrowseItem('Manga Extensions', 'View and manage extensions for manga sources.', Icons.extension, '/browse/manga-extensions'),
-      const _BrowseItem('Migrate Anime', 'Transfer your anime library from another app or backup.', Icons.swap_horiz, '/browse/migrate-anime'),
-      const _BrowseItem('Migrate Manga', 'Transfer your manga library from another app or backup.', Icons.drive_file_move_outline, '/browse/migrate-manga'),
+      const _BrowseItem(
+          'Migrate Anime',
+          'Transfer your anime library from another app or backup.',
+          null,
+          '/browse/migrate-anime'),
+      const _BrowseItem(
+          'Migrate Manga',
+          'Transfer your manga library from another app or backup.',
+          null,
+          '/browse/migrate-manga'),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('Browse'), actions: [
@@ -44,7 +62,9 @@ class BrowseScreen extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                leading: CircleAvatar(
+                leading: item.icon == null
+                    ? null
+                    : CircleAvatar(
                   backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
                   foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
                   child: Icon(item.icon),
@@ -82,6 +102,6 @@ class BrowseScreen extends ConsumerWidget {
 class _BrowseItem {
   const _BrowseItem(this.title, this.description, this.icon, this.route, [this.count]);
   final String title, description, route;
-  final IconData icon;
+  final IconData? icon;
   final int? count;
 }

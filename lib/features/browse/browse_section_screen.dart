@@ -63,12 +63,6 @@ class _BrowseSectionScreenState extends ConsumerState<BrowseSectionScreen> {
     final repos = _repositories(values[_repoKey]);
     return Scaffold(
       appBar: AppBar(title: Text(_title), actions: [
-        if (_sources)
-          IconButton(
-            tooltip: 'Manage repositories',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings/browse'),
-          ),
         if (_extensionsPage)
           IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _loadExtensions),
       ]),
@@ -83,11 +77,14 @@ class _BrowseSectionScreenState extends ConsumerState<BrowseSectionScreen> {
       Text('Enabled ${_anime ? 'anime' : 'manga'} repositories configured in Browse settings.'),
       const SizedBox(height: 14),
       if (repos.isEmpty)
-        _empty(Icons.source_outlined, 'No repositories added', 'Add a repository URL in Browse settings. Enabled repositories will appear here.', action: 'Manage repositories', onTap: () => context.push('/settings/browse'))
+        _empty(null, 'No repositories added',
+            'Add a repository URL in Browse settings. Enabled repositories will appear here.',
+            action: 'Manage repositories',
+            onTap: () => context.push('/settings/browse'))
       else ...[
         for (final repo in repos)
-          Card(child: ListTile(
-            leading: const Icon(Icons.source_outlined),
+          Card(
+              child: ListTile(
             title: Text(repo['name']?.toString() ?? 'Unnamed repository'),
             subtitle: Text(repo['url']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: const Icon(Icons.check_circle_outline),
@@ -117,16 +114,22 @@ class _BrowseSectionScreenState extends ConsumerState<BrowseSectionScreen> {
   Widget _buildMigration() {
     final kind = _anime ? 'anime' : 'manga';
     return ListView(padding: const EdgeInsets.all(16), children: [
-      _empty(Icons.drive_file_move_outline, 'Migrate ${_anime ? 'anime' : 'manga'} library', 'Import your $kind library from a supported backup or source app.'),
+      _empty(null, 'Migrate ${_anime ? 'anime' : 'manga'} library',
+          'Import your $kind library from a supported backup or source app.'),
       const SizedBox(height: 12),
       const _Notice(text: 'Migration import is not connected yet. This screen is the navigation entry point; no files or library records will be changed.'),
     ]);
   }
 
-  Widget _empty(IconData icon, String title, String message, {String? action, VoidCallback? onTap}) => Card(
+  Widget _empty(IconData? icon, String title, String message,
+          {String? action, VoidCallback? onTap}) =>
+      Card(
     child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
-      Icon(icon, size: 42, color: Theme.of(context).colorScheme.primary),
-      const SizedBox(height: 12),
+              if (icon != null) ...[
+                Icon(icon,
+                    size: 42, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 12),
+              ],
       Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
       const SizedBox(height: 6),
       Text(message, textAlign: TextAlign.center),
