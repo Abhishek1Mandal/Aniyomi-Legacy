@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,10 +142,15 @@ class _SourceTab extends ConsumerWidget {
               final sorted = [...list]
                 ..sort((a, b) => a.name.toLowerCase().compareTo(
                     b.name.toLowerCase()));
+              final icons = {
+                for (final ext in installed.valueOrNull ?? const [])
+                  ext.packageName: ext.iconPng,
+              };
               return Column(children: [
                 for (final source in sorted)
                   Card(
                     child: ListTile(
+                      leading: _sourceIcon(icons[source.packageName]),
                       title: Text(source.name),
                       subtitle: Text(
                         [
@@ -555,6 +562,14 @@ class _ExtensionTabState extends ConsumerState<_ExtensionTab> {
   }
 
   final Set<String> _installingPackages = {};
+}
+
+Widget? _sourceIcon(Uint8List? iconPng) {
+  if (iconPng == null || iconPng.isEmpty) return null;
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: Image.memory(iconPng, width: 40, height: 40, fit: BoxFit.cover),
+  );
 }
 
 class _CatalogueIcon extends StatelessWidget {
